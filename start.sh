@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Start Phone Pad: one command, nothing to remember.
 #
-#   ./start.sh              start the bridge and open the dashboard
-#                           (Linux: real Switch over Bluetooth; macOS: test mode)
-#   ./start.sh --dry-run    test mode anywhere (no Switch, no sudo)
-#   ./start.sh --service    start automatically at every boot (Linux)
+#   ./start.sh                  start the bridge and open the dashboard
+#                               macOS: talks to the Switch through the board (firmware/)
+#                               Linux: this machine's Bluetooth, or the board if asked
+#   ./start.sh --backend board  use the board on Linux too (no Bluetooth setup, no sudo)
+#   ./start.sh --dry-run        test mode anywhere (no Switch, no sudo)
+#   ./start.sh --service        start automatically at every boot (Linux)
 #
-# Any other options go to bridge/server.py (--type left, --pair, --port 9000).
+# Any other options go to bridge/server.py (--type left, --pair, --port 9000, --board ADDR).
 set -euo pipefail
 cd "$(dirname "$0")"
 DIR="$PWD"
@@ -18,13 +20,16 @@ say() { echo "${bold}==>${off} $*"; }
 ARGS=("$@")
 PORT=8080
 DRY=0
+BOARD=0
 for ((i = 0; i < ${#ARGS[@]}; i++)); do
   case "${ARGS[i]}" in
     --port) PORT="${ARGS[i + 1]:-8080}" ;;
     --port=*) PORT="${ARGS[i]#--port=}" ;;
     --dry-run) DRY=1 ;;
+    --backend) [[ "${ARGS[i + 1]:-}" == board ]] && BOARD=1 ;;
+    --backend=board) BOARD=1 ;;
     --service) exec ./setup-pi.sh --service ;;
-    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   esac
 done
 DASH="http://localhost:$PORT/bridge"
@@ -52,15 +57,17 @@ open_when_ready() {
 }
 
 if [[ "$(uname)" == Darwin ]]; then
-  # A Mac can't be the Bluetooth controller, but it can run the whole GUI in test mode.
+  # macOS: only Python packages are needed (no Bluetooth setup, no sudo).
   if ! .venv/bin/python -c 'import aiohttp, qrcode' 2>/dev/null; then
     say "First run: setting up Python packages (about a minute)"
     python3 -m venv .venv
     .venv/bin/pip install -q --upgrade pip
     .venv/bin/pip install -q -r bridge/requirements.txt
   fi
-  [[ $DRY -eq 1 ]] || ARGS+=(--dry-run)
-  say "Starting in test mode (macOS can't talk to a Switch). Opening ${bold}$DASH${off}"
+  # macOS can't pose as a controller itself, so it always goes through the board.
+  [[ $DRY -eq 1 || $BOARD -eq 1 ]] || ARGS+=(--backend board)
+  if [[ $DRY -eq 1 ]]; then say "Starting in test mode. Opening ${bold}$DASH${off}"
+  else say "Starting. The Switch connection goes through the board (see firmware/README.md). Opening ${bold}$DASH${off}"; fi
   open_when_ready &
   exec .venv/bin/python bridge/server.py "${ARGS[@]+"${ARGS[@]}"}"
 fi
@@ -75,12 +82,12 @@ if systemctl is-active --quiet phone-pad 2>/dev/null; then
 fi
 
 if ! .venv/bin/python -c 'import aiohttp, qrcode' 2>/dev/null ||
-   { [[ $DRY -eq 0 ]] && ! .venv/bin/python -c 'import nuxbt' 2>/dev/null; }; then
+   { [[ $DRY -eq 0 && $BOARD -eq 0 ]] && ! .venv/bin/python -c 'import nuxbt' 2>/dev/null; }; then
   say "First run: installing everything (a few minutes, needs sudo once)"
   ./setup-pi.sh
 fi
 
-if [[ $DRY -eq 0 && $EUID -ne 0 ]]; then
+if [[ $DRY -eq 0 && $BOARD -eq 0 && $EUID -ne 0 ]]; then
   say "Bluetooth needs administrator rights: asking for your password"
   exec sudo --preserve-env=DISPLAY,WAYLAND_DISPLAY,XAUTHORITY "$0" "$@"
 fi

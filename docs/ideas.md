@@ -12,6 +12,9 @@ Home Screen keep the old name until it's re-added.
 
 ## 2. Run the bridge on a Mac (and any Unix)
 
+**Built (2026-12-12):** option A, as a Pico W wired controller over USB, with Wi-Fi from the
+bridge. See `firmware/README.md` and the `board` backend in `bridge/server.py`.
+
 The bridge has two halves:
 
 - **Everything but Bluetooth to the Switch**: the web server, controller page, dashboard and

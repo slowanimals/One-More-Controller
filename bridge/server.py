@@ -3,13 +3,18 @@
 Switch Phone Pad bridge.
 
 Serves the phone controller page and relays touches from the phone (over
-WebSocket, on your Wi-Fi) to a Nintendo Switch. The Bluetooth part is done by
-NUXBT (or the older NXBT), which makes this machine's Bluetooth adapter look
-like a Pro Controller or Joy-Con to the Switch.
+WebSocket, on your Wi-Fi) to a Nintendo Switch, through one of two backends:
 
-    sudo python3 server.py                  # Pro Controller (recommended)
-    sudo python3 server.py --type left      # single left Joy-Con
-    python3 server.py --dry-run             # no Switch: just log input (any OS)
+  board   A Raspberry Pi Pico W plugged into the Switch dock acts as a wired
+          controller and gets input from this machine over Wi-Fi. Works on
+          macOS, Linux, anything with Python; no root. See firmware/.
+  nuxbt   This machine's own Bluetooth poses as a Pro Controller or Joy-Con,
+          via NUXBT (Linux + BlueZ only, needs root).
+
+    python3 server.py                       # auto: nuxbt if installed on Linux, else board
+    python3 server.py --backend board       # force the board
+    sudo python3 server.py --type left      # nuxbt: single left Joy-Con
+    python3 server.py --dry-run             # no Switch: just log input
 
 The phone controller is served at /, the bridge dashboard at /bridge.
 """
@@ -21,6 +26,7 @@ import json
 import logging
 import os
 import socket
+import struct
 import sys
 import threading
 import time
@@ -88,6 +94,108 @@ class DryRunBackend:
 
     def close(self):
         pass
+
+
+class BoardBackend:
+    """A Pico W running firmware/circuitpython, plugged into the Switch's USB
+    (the dock, or a USB-C adapter). The Switch sees a wired controller; this
+    machine sends it the input over Wi-Fi as small UDP packets.
+
+    Packet to the board (12 bytes):  b"OMC1", seq u8, buttons u16 LE, hat u8,
+                                     lx, ly, rx, ry (u8, 128 = centre, y down)
+    Reply from the board (6 bytes):  b"OMCS", usb_connected u8, version u8
+    """
+
+    kind = "board"
+    always_send = True  # packets double as the heartbeat the board answers
+    PORT = 47810
+    # Bit order of the wired controller's report (HORI-style Switch pad).
+    BITS = {"Y": 0, "B": 1, "A": 2, "X": 3, "L": 4, "R": 5, "ZL": 6, "ZR": 7,
+            "MINUS": 8, "PLUS": 9, "HOME": 12, "CAPTURE": 13}
+    # Hat: 0 = up, clockwise to 7 = up-left, 8 = centred.
+    HAT = {(0, -1): 0, (1, -1): 1, (1, 0): 2, (1, 1): 3, (0, 1): 4, (-1, 1): 5, (-1, 0): 6, (-1, -1): 7}
+
+    def __init__(self, host):
+        self.ctype = "pro"  # a wired controller is always a full pad
+        self.host = host
+        self.addr = None
+        self.last_reply = 0.0
+        self.usb = False
+        self.seq = 0
+        self._warned = False
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.setblocking(False)
+        self._stop = threading.Event()
+        threading.Thread(target=self._resolve_loop, daemon=True).start()
+        log.info("Looking for the board at %s", host)
+
+    def _resolve_loop(self):
+        # Name lookups (board.local) can block for seconds: keep them off the send loop.
+        while not self._stop.is_set():
+            if time.monotonic() - self.last_reply > 2:
+                try:
+                    ip = socket.gethostbyname(self.host)
+                    if (ip, self.PORT) != self.addr:
+                        self.addr = (ip, self.PORT)
+                        log.info("Board address: %s", ip)
+                except OSError:
+                    pass
+            self._stop.wait(3)
+
+    def status(self):
+        if time.monotonic() - self.last_reply > 2:
+            return "searching"
+        return "connected" if self.usb else "board-unplugged"
+
+    def apply(self, state):
+        buttons = 0
+        for b in state["b"]:
+            if b in self.BITS:
+                buttons |= 1 << self.BITS[b]
+        if state["ls"][2]:
+            buttons |= 1 << 10
+        if state["rs"][2]:
+            buttons |= 1 << 11
+        dx = ("DPAD_RIGHT" in state["b"]) - ("DPAD_LEFT" in state["b"])
+        dy = ("DPAD_DOWN" in state["b"]) - ("DPAD_UP" in state["b"])
+        hat = self.HAT.get((dx, dy), 8)
+
+        def axis(v, invert=False):
+            v = -v if invert else v
+            return max(0, min(255, 128 + round(v * 127 / 100)))
+
+        lx, ly = axis(state["ls"][0]), axis(state["ls"][1], invert=True)
+        rx, ry = axis(state["rs"][0]), axis(state["rs"][1], invert=True)
+        self.seq = (self.seq + 1) & 0xFF
+        if self.addr:
+            try:
+                self.sock.sendto(struct.pack("<4sBHB4B", b"OMC1", self.seq, buttons, hat, lx, ly, rx, ry), self.addr)
+            except OSError:
+                pass
+        self._read_replies()
+
+    def _read_replies(self):
+        while True:
+            try:
+                data, _ = self.sock.recvfrom(64)
+            except (BlockingIOError, OSError):
+                return
+            if len(data) >= 5 and data[:4] == b"OMCS":
+                if time.monotonic() - self.last_reply > 2 or bool(data[4]) != self.usb:
+                    log.info("Board %s", "connected to the Switch" if data[4] else "found, not plugged into a Switch")
+                self.usb = bool(data[4])
+                self.last_reply = time.monotonic()
+
+    def close(self):
+        self._stop.set()
+        self.sock.close()
+
+
+def nuxbt_available():
+    if not sys.platform.startswith("linux"):
+        return False
+    import importlib.util
+    return any(importlib.util.find_spec(m) for m in ("nuxbt", "nxbt"))
 
 
 class NuxbtBackend:
@@ -206,7 +314,7 @@ class Relay:
             if stale:
                 log.warning("Phone went quiet; released all inputs")
                 stale = False
-            if self.backend.status() in ("connected", "dry-run"):
+            if getattr(self.backend, "always_send", False) or self.backend.status() in ("connected", "dry-run"):
                 try:
                     self.backend.apply(state)
                 except Exception as e:  # keep the loop alive
@@ -367,7 +475,8 @@ def schedule_restart(app, ctype=None, pair=False, reason="Restarting"):
     ctype = ctype or app["backend"].ctype
     if ctype != app["backend"].ctype:
         save_settings({"type": ctype})
-    argv = [sys.executable, os.path.abspath(__file__), "--port", str(args.port), "--type", ctype]
+    argv = [sys.executable, os.path.abspath(__file__), "--port", str(args.port), "--type", ctype,
+            "--backend", args.backend, "--board", args.board]
     if args.dry_run:
         argv.append("--dry-run")
     if pair:
@@ -457,7 +566,12 @@ def main():
     p.add_argument("--dry-run", action="store_true",
                    help="no Switch/Bluetooth; log input instead (to test the phone page)")
     p.add_argument("--pair", action="store_true",
-                   help="ignore saved Switches and pair from scratch")
+                   help="nuxbt: ignore saved Switches and pair from scratch")
+    p.add_argument("--backend", choices=("auto", "board", "nuxbt"), default="auto",
+                   help="board: a Pico W in the Switch dock (any OS); nuxbt: this machine's "
+                        "Bluetooth (Linux). auto: nuxbt if installed on Linux, else board")
+    p.add_argument("--board", default="onemorecontroller.local",
+                   help="the board's address (default: onemorecontroller.local)")
     args = p.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
@@ -470,7 +584,14 @@ def main():
     url = f"http://{lan_ip()}:{args.port}"
     print_link(url, url + "/bridge")
 
-    backend = DryRunBackend(args.type) if args.dry_run else NuxbtBackend(args.type, not args.pair)
+    if args.backend == "auto":
+        args.backend = "nuxbt" if nuxbt_available() else "board"
+    if args.dry_run:
+        backend = DryRunBackend(args.type)
+    elif args.backend == "board":
+        backend = BoardBackend(args.board)
+    else:
+        backend = NuxbtBackend(args.type, not args.pair)
     app = web.Application()
     app["args"] = args
     app["backend"] = backend
@@ -480,7 +601,8 @@ def main():
     app["logs"] = logs
     app["restarting"] = None
     app["info"] = {"url": url, "host": socket.gethostname().split(".")[0],
-                   "dryRun": args.dry_run, "qr": qr_matrix(url)}
+                   "dryRun": args.dry_run, "qr": qr_matrix(url),
+                   "backend": backend.kind, "board": args.board}
     app.router.add_get("/", page("index.html"))
     app.router.add_get("/bridge", page("bridge.html"))
     app.router.add_get("/ws", ws_handler)

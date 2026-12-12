@@ -170,6 +170,7 @@
   .readout b { color: var(--ink); font-weight: 700; }
 
   /* ---------- controller settings ---------- */
+  .seg[hidden], .btn[hidden] { display: none; }
   .seg {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 5px; border-radius: 22px;
     background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--line), inset 0 2px 4px rgba(0, 0, 0, 0.05); position: relative;
@@ -377,7 +378,7 @@
               <svg viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="20" height="10" rx="5"/><circle cx="19" cy="10" r="2" fill="currentColor"/></svg>
               Right Joy-Con</button>
           </div>
-          <p class="hint">Pro Controller works in every game. A single sideways Joy-Con adds SL and SR.</p>
+          <p class="hint" id="ctlHint">Pro Controller works in every game. A single sideways Joy-Con adds SL and SR.</p>
           <div class="actions">
             <button class="btn" type="button" id="pairBtn">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
@@ -491,6 +492,10 @@
 
   // ---------- state copy ----------
   const STATES = {
+    searching: { tone: "warn", busy: true, eyebrow: "Board", title: "Looking for your board",
+      body: "Plug the board into a USB port on the Switch dock, and make sure it's on the same Wi-Fi as this computer. Looking for <code>{board}</code>…" },
+    "board-unplugged": { tone: "warn", busy: true, eyebrow: "Board found", title: "Plug the board into the Switch",
+      body: "The board is on Wi-Fi but isn't plugged into a Switch. Plug it into a USB port on the dock (or a USB-C adapter in handheld mode)." },
     initializing: { tone: "warn", busy: true, eyebrow: "Getting ready", title: "Starting up",
       body: "Turning on Bluetooth and getting the controller ready. This takes a few seconds." },
     connecting: { tone: "warn", busy: true, eyebrow: "Pairing", title: "Waiting for your Switch",
@@ -509,6 +514,7 @@
 
   // ---------- hero ----------
   const hero = $("hero");
+  let boardHost = "";
   let lastHeroKey = "";
   function setHero(key, s) {
     if (key === lastHeroKey) return;
@@ -517,7 +523,7 @@
     hero.classList.toggle("busy", !!s.busy);
     $("eyebrow").textContent = s.eyebrow;
     $("heroTitle").textContent = s.title;
-    $("heroBody").innerHTML = s.body;
+    $("heroBody").innerHTML = s.body.replace("{board}", boardHost);
     $("pairSteps").hidden = !s.steps;
     const box = $("heroActions");
     box.textContent = "";
@@ -694,6 +700,15 @@
         $("hostText").innerHTML = `<b>${m.hello.host}</b><span class="hide-sm"> · ${phoneURL.replace(/^https?:\/\//, "")}</span>`;
         drawQR(m.hello.qr);
         restartingUntil = 0;
+        // A board is always a wired Pro Controller: no Joy-Con modes, no pairing.
+        const board = m.hello.backend === "board";
+        boardHost = m.hello.board || "";
+        $("seg").hidden = board; $("pairBtn").hidden = board;
+        $("ctlHint").textContent = board
+          ? "The board is a wired Pro Controller, plugged into the Switch dock. It works in every game."
+          : "Pro Controller works in every game. A single sideways Joy-Con adds SL and SR.";
+        $("ctlNote").textContent = board ? "Board · " + boardHost : "";
+        lastHeroKey = "";
       }
       if (m.log) addLog(m.log);
       if (m.input) { input = m.input; if (!inputDirty) { inputDirty = true; requestAnimationFrame(renderInput); } }

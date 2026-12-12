@@ -4,9 +4,16 @@ Open a link on your iPhone, add it to your Home Screen, and the phone becomes a
 full controller: two sticks, D-pad, ABXY, L/R/ZL/ZR, +/−, Home, Capture and
 stick clicks, with multi-touch and haptic taps.
 
+There are two ways to reach the Switch. Pick one:
+
 ```
- iPhone (web app) ──Wi-Fi──▶ bridge (Raspberry Pi / Linux PC) ──Bluetooth──▶ Switch
-                                 pretends to be a Pro Controller or Joy-Con
+ A. Mac (or any computer) + a $6 board         no Linux, no sudo
+    iPhone ──Wi-Fi──▶ Mac (bridge) ──Wi-Fi──▶ Pico W ──USB──▶ Switch dock
+                                               a wired controller
+
+ B. Raspberry Pi / Linux PC                    no extra hardware
+    iPhone ──Wi-Fi──▶ Pi (bridge) ──Bluetooth──▶ Switch
+                         poses as a Pro Controller or Joy-Con
 ```
 
 ## Why a bridge is needed
@@ -18,19 +25,28 @@ link can do it either. The Android app *JoyCon Droid* works only because
 Android allows it.
 
 So the phone runs the controller screen and sends your touches over Wi-Fi to a
-small Linux machine. That machine uses [NUXBT](https://github.com/hannahbee91/nuxbt)
-(the maintained fork of NXBT, built on the earlier *joycontrol* research) to
-appear to the Switch as a real wireless controller.
+bridge, which hands them to the Switch:
 
-**What you need:** any Raspberry Pi with Bluetooth (3B+, 4, 5, Zero 2 W) or a
-Linux PC/laptop with Bluetooth, running **Python 3.11 or newer** (NUXBT
-requires it: Raspberry Pi OS Bookworm, Debian 12 and Ubuntu 24.04 have it;
-on Ubuntu 22.04 the setup script installs `python3.11` for you). The iPhone
-and bridge must be on the same Wi-Fi.
+- **A. With a board (Mac, Linux, anything with Python 3).** macOS can't pose as
+  a Bluetooth controller, so a Raspberry Pi **Pico W** plugged into the Switch
+  dock does it, as a wired controller. Setting it up takes about five minutes and
+  no tools: see [firmware/README.md](firmware/README.md). Then on the Mac:
+  `./start.sh`. Works in docked mode, or handheld with a USB-C adapter.
+- **B. With Linux Bluetooth.** A Raspberry Pi with Bluetooth (3B+, 4, 5,
+  Zero 2 W) or a Linux PC with Bluetooth, running **Python 3.11 or newer**,
+  uses [NUXBT](https://github.com/hannahbee91/nuxbt) (the maintained fork of
+  NXBT, built on the earlier *joycontrol* research) to appear to the Switch as a
+  real wireless controller. Raspberry Pi OS Bookworm, Debian 12 and Ubuntu 24.04
+  have a new enough Python; on Ubuntu 22.04 the setup script installs `python3.11`.
+
+The iPhone and the bridge (and the board, for A) must be on the same Wi-Fi.
 
 ## Start it
 
-On the Pi (or Linux PC):
+**A. On a Mac with the board:** set up the board once ([firmware/README.md](firmware/README.md)),
+then run `./start.sh`. The first run installs the Python packages; no password needed.
+
+**B. On a Pi (or Linux PC):**
 
 ```bash
 git clone <this folder> phone-pad   # or copy the folder over
@@ -49,9 +65,8 @@ To have it start by itself every time the Pi boots:
 ./start.sh --service
 ```
 
-**Trying it on a Mac first?** `./start.sh` works there too, in test mode:
-no Switch, but the whole interface runs so you can try the phone controller
-and the dashboard.
+**No board yet?** `./start.sh --dry-run` runs everything in test mode on any
+computer: no Switch, but you can try the phone controller and the dashboard.
 
 ## The bridge dashboard
 
@@ -102,6 +117,8 @@ any of these options through to the bridge.
 | `server.py --type left` / `--type right` | A single sideways Joy-Con (adds SL/SR) |
 | `server.py --pair` | Ignore saved Switches and pair again |
 | `server.py --port 9000` | Use another port |
+| `server.py --backend board` | Use the board (default on macOS, or on Linux without NUXBT) |
+| `server.py --board 192.168.1.50` | The board's address, if `onemorecontroller.local` doesn't resolve |
 | `server.py --dry-run` | No Switch needed: logs your presses. Works on a Mac too, for testing the phone page |
 
 ## Good to know
@@ -124,6 +141,7 @@ any of these options through to the bridge.
 ## Files
 
 - `start.sh`: one command to install (first time) and start everything
+- `firmware/circuitpython/`: the board's firmware (copy onto a Pico W)
 - `web/index.html`: the phone controller (one file, no build step)
 - `web/bridge.html`: the bridge dashboard
 - `web/theme.css`: colors and controls shared by both pages
