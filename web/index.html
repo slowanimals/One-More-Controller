@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Phone Pad">
+<meta name="theme-color" content="#121418">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Phone Pad</title>
+<style>
+  :root {
+    --bg: #121418;
+    --panel: #1b1e24;
+    --btn: #2a2e37;
+    --btn-hi: #3a404c;
+    --ink: #e9ecf2;
+    --muted: #8a92a3;
+    --left: #8b7cf6;   /* left-half accent */
+    --right: #f2a93b;  /* right-half accent */
+    --ok: #3ccf7a;
+    --warn: #f2b33d;
+    --bad: #f0564a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
+    font: 600 15px/1.2 -apple-system, system-ui, sans-serif;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    touch-action: none; overscroll-behavior: none;
+  }
+  #pad {
+    position: fixed; inset: 0;
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+             max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    display: grid; grid-template-columns: 1fr minmax(120px, 22vw) 1fr; gap: 8px;
+  }
+  .side { display: grid; grid-template-rows: auto 1fr 1fr; gap: 6px; min-height: 0; }
+  .shoulders { display: flex; gap: 8px; }
+  .right .shoulders { flex-direction: row-reverse; }
+  .shoulder {
+    flex: 1; height: 13vh; min-height: 40px; border-radius: 14px;
+    display: grid; place-items: center; background: var(--btn); font-size: 17px;
+  }
+  .left .shoulder { border-top-left-radius: 32px; }
+  .right .shoulder { border-top-right-radius: 32px; }
+  .cell { display: grid; place-items: center; min-height: 0; position: relative; }
+
+  /* Buttons */
+  [data-b] { transition: background .05s, transform .05s; }
+  [data-b].on { background: var(--btn-hi); transform: scale(.94); }
+  .left [data-b].on, .left .dpad .on { box-shadow: inset 0 0 0 2px var(--left); }
+  .right [data-b].on { box-shadow: inset 0 0 0 2px var(--right); }
+
+  .face { position: relative; width: min(36vh, 100%); aspect-ratio: 1; }
+  .face > div {
+    position: absolute; width: 36%; height: 36%; border-radius: 50%;
+    display: grid; place-items: center; background: var(--btn); font-size: 20px;
+  }
+  .face .n { left: 32%; top: 0; }
+  .face .s { left: 32%; bottom: 0; }
+  .face .w { left: 0; top: 32%; }
+  .face .e { right: 0; top: 32%; }
+
+  .dpad { position: relative; width: min(36vh, 100%); aspect-ratio: 1; }
+  .dpad > div {
+    position: absolute; width: 34%; height: 34%; background: var(--btn); border-radius: 10px;
+    display: grid; place-items: center; color: var(--muted); font-size: 14px; pointer-events: none;
+  }
+  .dpad .n { left: 33%; top: 0; } .dpad .s { left: 33%; bottom: 0; }
+  .dpad .w { left: 0; top: 33%; } .dpad .e { right: 0; top: 33%; }
+  .dpad .on { background: var(--btn-hi); color: var(--ink); }
+
+  /* Sticks: the whole cell is the touch zone, the base is just the picture. */
+  .stick-zone { width: 100%; height: 100%; display: grid; place-items: center; }
+  .stick-base {
+    width: min(34vh, 92%); aspect-ratio: 1; border-radius: 50%; position: relative;
+    background: radial-gradient(circle, #1f232a 0 55%, #262a33 56% 100%);
+    box-shadow: inset 0 0 0 2px #303541; pointer-events: none;
+  }
+  .knob {
+    position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%;
+    background: #454b58; box-shadow: 0 3px 10px #0008; will-change: transform;
+  }
+  .left .stick-zone.active .knob { background: var(--left); }
+  .right .stick-zone.active .knob { background: var(--right); }
+  .stick-zone.click .knob { outline: 3px solid var(--ink); }
+  .sclick {
+    position: absolute; bottom: 2px; width: 46px; height: 30px; border-radius: 15px;
+    background: var(--btn); display: grid; place-items: center; font-size: 12px; color: var(--muted);
+  }
+  .left .sclick { right: 0; } .right .sclick { left: 0; }
+
+  /* Middle column */
+  .mid { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; }
+  .row { display: flex; gap: 10px; justify-content: center; width: 100%; }
+  .small {
+    width: 50px; height: 50px; border-radius: 50%; background: var(--btn);
+    display: grid; place-items: center; font-size: 22px;
+  }
+  .small.sq { border-radius: 12px; font-size: 16px; }
+  .sl { display: none; width: 62px; height: 36px; border-radius: 10px; background: var(--btn);
+        place-items: center; font-size: 13px; }
+  body.joycon .sl { display: grid; }
+  body.joycon .unused { opacity: .25; }
+
+  #status { margin-top: auto; text-align: center; font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); margin-right: 5px; }
+  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }
+  #gear { font-size: 12px; color: var(--muted); padding: 4px 10px; border-radius: 8px; background: var(--panel); }
+
+  /* Overlays */
+  .overlay {
+    position: fixed; inset: 0; background: #000d; display: none; z-index: 10;
+    place-items: center; text-align: center; padding: 24px; font-size: 18px; line-height: 1.5;
+  }
+  .overlay.show { display: grid; }
+  .overlay small { color: var(--muted); font-size: 14px; font-weight: 500; }
+  @media (orientation: portrait) { #rotate { display: grid; } }
+  #settings .card { background: var(--panel); border-radius: 16px; padding: 18px 22px; min-width: 280px; text-align: left; }
+  #settings label { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 10px 0; font-size: 15px; }
+  #settings button { width: 100%; margin-top: 10px; padding: 10px; border: 0; border-radius: 10px;
+                     background: var(--btn-hi); color: var(--ink); font: inherit; }
+  #install { position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+             background: var(--panel); color: var(--muted); font-size: 12px; padding: 6px 12px; border-radius: 10px;
+             display: none; z-index: 5; }
+  #haptic { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+</style>
+</head>
+<body>
+<div id="pad">
+  <!-- LEFT HALF -->
+  <section class="side left">
+    <div class="shoulders">
+      <div class="shoulder" data-b="ZL">ZL</div>
+      <div class="shoulder" data-b="L">L</div>
+    </div>
+    <div class="cell">
+      <div class="stick-zone" data-stick="ls"><div class="stick-base"><div class="knob"></div></div></div>
+      <div class="sclick" data-b="LS">L3</div>
+    </div>
+    <div class="cell">
+      <div class="dpad" id="dpad">
+        <div class="n">▲</div><div class="w">◀</div><div class="e">▶</div><div class="s">▼</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MIDDLE -->
+  <section class="mid">
+    <div class="row">
+      <div class="small" data-b="MINUS">−</div>
+      <div class="small" data-b="PLUS">+</div>
+    </div>
+    <div class="row">
+      <div class="small sq" data-b="CAPTURE">●</div>
+      <div class="small" data-b="HOME">⌂</div>
+    </div>
+    <div class="row">
+      <div class="sl" id="sl">SL</div>
+      <div class="sl" id="sr">SR</div>
+    </div>
+    <div id="status"><span class="dot" id="dot"></span><span id="stext">Connecting…</span><br><span id="lat"></span></div>
+    <div id="gear">Settings</div>
+  </section>
+
+  <!-- RIGHT HALF -->
+  <section class="side right">
+    <div class="shoulders">
+      <div class="shoulder" data-b="ZR">ZR</div>
+      <div class="shoulder" data-b="R">R</div>
+    </div>
+    <div class="cell">
+      <div class="face">
+        <div class="n" data-b="X">X</div>
+        <div class="w" data-b="Y">Y</div>
+        <div class="e" data-b="A">A</div>
+        <div class="s" data-b="B">B</div>
+      </div>
+    </div>
+    <div class="cell">
+      <div class="stick-zone" data-stick="rs"><div class="stick-base"><div class="knob"></div></div></div>
+      <div class="sclick" data-b="RS">R3</div>
+    </div>
+  </section>
+</div>
+
+<div class="overlay" id="rotate"><div>Turn your phone sideways<br><small>The controller works in landscape.</small></div></div>
+<div class="overlay" id="settings">
+  <div class="card">
+    <label>Haptic tap <input type="checkbox" id="optHaptic" checked></label>
+    <label>Stick dead zone <input type="range" id="optDead" min="0" max="30" value="8"></label>
+    <label>Swap A/B and X/Y <input type="checkbox" id="optSwap"></label>
+    <button id="close">Done</button>
+  </div>
+</div>
+<div id="install">For full screen: Share → Add to Home Screen</div>
+<!-- iOS 18+ plays a system haptic when a switch toggle's label is clicked. -->
+<label id="hapticLabel"><input type="checkbox" switch id="haptic"></label>
+
+<script>
+(() => {
+  // ---------- settings ----------
+  const opts = JSON.parse(localStorage.getItem("padOpts") || "{}");
+  const optHaptic = document.getElementById("optHaptic");
+  const optDead = document.getElementById("optDead");
+  const optSwap = document.getElementById("optSwap");
+  optHaptic.checked = opts.haptic !== false;
+  optDead.value = opts.dead ?? 8;
+  optSwap.checked = !!opts.swap;
+  const saveOpts = () => {
+    localStorage.setItem("padOpts", JSON.stringify({ haptic: optHaptic.checked, dead: +optDead.value, swap: optSwap.checked }));
+    applySwap();
+  };
+  [optHaptic, optDead, optSwap].forEach(el => el.addEventListener("change", saveOpts));
+
+  // Swapped layout (Xbox-style positions): the button in the A spot sends B, etc.
+  const face = { e: "A", s: "B", n: "X", w: "Y" };
+  const faceSwap = { e: "B", s: "A", n: "Y", w: "X" };
+  function applySwap() {
+    const map = optSwap.checked ? faceSwap : face;
+    for (const pos in map) {
+      const el = document.querySelector(".face ." + pos);
+      el.dataset.b = map[pos]; el.textContent = map[pos];
+    }
+  }
+  applySwap();
+
+  const settings = document.getElementById("settings");
+  document.getElementById("gear").addEventListener("click", () => settings.classList.add("show"));
+  document.getElementById("close").addEventListener("click", () => settings.classList.remove("show"));
+
+  if (!navigator.standalone && !matchMedia("(display-mode: standalone)").matches &&
+      /iPhone|iPad/.test(navigator.userAgent)) {
+    const tip = document.getElementById("install");
+    tip.style.display = "block";
+    setTimeout(() => (tip.style.display = "none"), 8000);
+  }
+
+  // ---------- haptics ----------
+  const hapticLabel = document.getElementById("hapticLabel");
+  function buzz() {
+    if (!optHaptic.checked) return;
+    if (navigator.vibrate) navigator.vibrate(8); // Android
+    else hapticLabel.click();                    // iOS 18+
+  }
+
+  // ---------- input state ----------
+  const pointers = new Map(); // pointerId -> {stick:"ls"|"rs", zone} | {btns:[...]}
+  const sticks = { ls: [0, 0], rs: [0, 0] };
+  let pressed = new Set();
+  let dirty = true;
+
+  const DPAD = document.getElementById("dpad");
+  function dpadDirs(x, y) {
+    const r = DPAD.getBoundingClientRect();
+    const dx = x - (r.left + r.width / 2), dy = y - (r.top + r.height / 2);
+    if (Math.hypot(dx, dy) < r.width * 0.12) return [];
+    // 8-way: each direction covers 135°, so diagonals press two.
+    const a = Math.atan2(-dy, dx) * 180 / Math.PI;
+    const out = [];
+    if (a > 22.5 && a < 157.5) out.push("DPAD_UP");
+    if (a < -22.5 && a > -157.5) out.push("DPAD_DOWN");
+    if (a > 112.5 || a < -112.5) out.push("DPAD_LEFT");
+    if (a < 67.5 && a > -67.5) out.push("DPAD_RIGHT");
+    return out;
+  }
+
+  function buttonsAt(x, y) {
+    const el = document.elementFromPoint(x, y);
+    if (!el) return [];
+    if (el.closest("#dpad")) return dpadDirs(x, y);
+    const b = el.closest("[data-b]");
+    return b && b.dataset.b ? [b.dataset.b] : [];
+  }
+
+  function setStick(p, x, y) {
+    const base = p.zone.querySelector(".stick-base");
+    const r = base.getBoundingClientRect();
+    const rad = r.width / 2;
+    let dx = (x - (r.left + rad)) / rad, dy = (y - (r.top + rad)) / rad;
+    const m = Math.hypot(dx, dy);
+    if (m > 1) { dx /= m; dy /= m; }
+    const dead = optDead.value / 100;
+    const mag = Math.min(1, m);
+    const scale = mag < dead ? 0 : (mag - dead) / (1 - dead) / (mag || 1);
+    sticks[p.stick] = [Math.round(dx * scale * 100), Math.round(-dy * scale * 100)];
+    p.zone.querySelector(".knob").style.transform =
+      `translate(${dx * rad * 0.62}px, ${dy * rad * 0.62}px)`;
+    dirty = true;
+  }
+
+  function releaseStick(p) {
+    sticks[p.stick] = [0, 0];
+    p.zone.classList.remove("active");
+    p.zone.querySelector(".knob").style.transform = "";
+    dirty = true;
+  }
+
+  // Games read input once per frame, so a very quick tap could fall between
+  // reads. Every press is held for at least MIN_HOLD ms.
+  const MIN_HOLD = 50;
+  const pressedAt = new Map();
+  function recompute() {
+    const now = performance.now();
+    const next = new Set();
+    for (const p of pointers.values()) if (p.btns) p.btns.forEach(b => next.add(b));
+    let newPress = false, waitFor = 0;
+    for (const b of next) if (!pressed.has(b)) { newPress = true; pressedAt.set(b, now); }
+    for (const b of pressed) {
+      const left = MIN_HOLD - (now - pressedAt.get(b));
+      if (!next.has(b) && left > 0) { next.add(b); waitFor = Math.max(waitFor, left); }
+    }
+    if (waitFor) setTimeout(recompute, waitFor + 1);
+    if (newPress) buzz();
+    const changed = newPress || [...pressed].some(b => !next.has(b));
+    pressed = next;
+    if (changed) {
+      send(); // don't wait for the next tick
+      dirty = true;
+      document.querySelectorAll("[data-b]").forEach(el => el.classList.toggle("on", pressed.has(el.dataset.b)));
+      for (const [cls, b] of [["n", "DPAD_UP"], ["s", "DPAD_DOWN"], ["w", "DPAD_LEFT"], ["e", "DPAD_RIGHT"]])
+        DPAD.querySelector("." + cls).classList.toggle("on", pressed.has(b));
+      document.querySelectorAll(".stick-zone").forEach(z =>
+        z.classList.toggle("click", pressed.has(z.dataset.stick === "ls" ? "LS" : "RS")));
+    }
+  }
+
+  const pad = document.getElementById("pad");
+  pad.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    const zone = e.target.closest(".stick-zone");
+    if (zone) {
+      const p = { stick: zone.dataset.stick, zone };
+      zone.classList.add("active");
+      pointers.set(e.pointerId, p);
+      setStick(p, e.clientX, e.clientY);
+    } else {
+      pointers.set(e.pointerId, { btns: buttonsAt(e.clientX, e.clientY) });
+      recompute();
+    }
+  });
+  // Moves are tracked on the window so a finger can slide from one button to the next.
+  window.addEventListener("pointermove", e => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    e.preventDefault();
+    if (p.stick) setStick(p, e.clientX, e.clientY);
+    else {
+      const b = buttonsAt(e.clientX, e.clientY);
+      if (b.join() !== p.btns.join()) { p.btns = b; recompute(); }
+    }
+  }, { passive: false });
+  const end = e => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    pointers.delete(e.pointerId);
+    if (p.stick) releaseStick(p); else recompute();
+  };
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+  // iOS: stop long-press menus, double-tap zoom and pinch.
+  for (const t of ["touchstart", "touchmove", "gesturestart", "contextmenu", "dblclick"])
+    pad.addEventListener(t, e => e.preventDefault(), { passive: false });
+
+  function releaseAll() {
+    for (const p of pointers.values()) if (p.stick) releaseStick(p);
+    pointers.clear();
+    recompute();
+    send();
+  }
+  document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
+  window.addEventListener("blur", releaseAll);
+
+  // ---------- SL / SR for single Joy-Con mode ----------
+  function setMode(type) {
+    const joy = type === "left" || type === "right";
+    document.body.classList.toggle("joycon", joy);
+    if (!joy) return;
+    const prefix = type === "left" ? "JCL_" : "JCR_";
+    document.getElementById("sl").dataset.b = prefix + "SL";
+    document.getElementById("sr").dataset.b = prefix + "SR";
+    // A lone Joy-Con only has its own half; dim the other one.
+    document.querySelector(type === "left" ? ".side.right" : ".side.left").classList.add("unused");
+  }
+
+  // ---------- network ----------
+  const dot = document.getElementById("dot"), stext = document.getElementById("stext"), lat = document.getElementById("lat");
+  let ws = null, lastSent = 0, retry = 500, mode = null, kicked = false;
+  const STATUS = {
+    connected: ["ok", "Switch connected"],
+    "dry-run": ["ok", "Bridge test mode"],
+    connecting: ["warn", "Pairing… open Change Grip/Order"],
+    reconnecting: ["warn", "Reconnecting to Switch…"],
+    initializing: ["warn", "Bridge starting…"],
+    crashed: ["bad", "Bridge controller crashed"],
+  };
+
+  function connect() {
+    if (kicked) return;
+    stext.textContent = "Connecting to bridge…"; dot.className = "dot";
+    ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+    ws.onopen = () => { retry = 500; dirty = true; };
+    ws.onmessage = ev => {
+      const m = JSON.parse(ev.data);
+      if (m.kicked) { kicked = true; stext.textContent = "Another phone took over"; dot.className = "dot"; return; }
+      if (m.pong) { lat.textContent = Math.round(performance.now() - m.pong) + " ms"; return; }
+      if (m.status) {
+        const [cls, txt] = STATUS[m.status] || ["warn", m.status];
+        dot.className = "dot " + cls; stext.textContent = txt;
+        if (m.type !== mode) { mode = m.type; setMode(mode); }
+      }
+    };
+    ws.onclose = () => {
+      if (kicked) return;
+      dot.className = "dot"; stext.textContent = "Bridge offline – retrying"; lat.textContent = "";
+      setTimeout(connect, retry); retry = Math.min(retry * 2, 4000);
+    };
+  }
+
+  function send() {
+    if (!ws || ws.readyState !== 1) return;
+    const b = [...pressed].filter(x => x !== "LS" && x !== "RS");
+    ws.send(JSON.stringify({
+      b,
+      ls: [...sticks.ls, pressed.has("LS") ? 1 : 0],
+      rs: [...sticks.rs, pressed.has("RS") ? 1 : 0],
+    }));
+    lastSent = performance.now(); dirty = false;
+  }
+
+  // Send changes at up to ~120 Hz; otherwise a 100 ms keep-alive so the
+  // bridge knows the phone is still holding whatever is held.
+  setInterval(() => { if (dirty || performance.now() - lastSent > 100) send(); }, 8);
+  setInterval(() => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ ping: performance.now() })); }, 2000);
+  connect();
+})();
+</script>
+</body>
+</html>
