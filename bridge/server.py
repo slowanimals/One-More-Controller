@@ -5,13 +5,14 @@ Switch Phone Pad bridge.
 Serves the phone controller page and relays touches from the phone (over
 WebSocket, on your Wi-Fi) to a Nintendo Switch, through one of two backends:
 
-  board   A Raspberry Pi Pico W plugged into the Switch dock acts as a wired
-          controller and gets input from this machine over Wi-Fi. Works on
-          macOS, Linux, anything with Python; no root. See firmware/.
-  nuxbt   This machine's own Bluetooth poses as a Pro Controller or Joy-Con,
-          via NUXBT (Linux + BlueZ only, needs root).
+  macbt   macOS: the Mac's own Bluetooth poses as a Pro Controller
+          (experimental; macbt.py). No extra hardware, no root.
+  nuxbt   Linux: this machine's Bluetooth poses as a Pro Controller or
+          Joy-Con, via NUXBT (BlueZ, needs root).
+  board   Any OS: a Raspberry Pi Pico W plugged into the Switch dock acts as a
+          wired controller and gets input over Wi-Fi. See firmware/.
 
-    python3 server.py                       # auto: nuxbt if installed on Linux, else board
+    python3 server.py                       # auto: macbt on macOS, nuxbt on Linux, else board
     python3 server.py --backend board       # force the board
     sudo python3 server.py --type left      # nuxbt: single left Joy-Con
     python3 server.py --dry-run             # no Switch: just log input
@@ -189,6 +190,12 @@ class BoardBackend:
     def close(self):
         self._stop.set()
         self.sock.close()
+
+
+def auto_backend():
+    if sys.platform == "darwin":
+        return "macbt"
+    return "nuxbt" if nuxbt_available() else "board"
 
 
 def nuxbt_available():
@@ -567,9 +574,10 @@ def main():
                    help="no Switch/Bluetooth; log input instead (to test the phone page)")
     p.add_argument("--pair", action="store_true",
                    help="nuxbt: ignore saved Switches and pair from scratch")
-    p.add_argument("--backend", choices=("auto", "board", "nuxbt"), default="auto",
-                   help="board: a Pico W in the Switch dock (any OS); nuxbt: this machine's "
-                        "Bluetooth (Linux). auto: nuxbt if installed on Linux, else board")
+    p.add_argument("--backend", choices=("auto", "macbt", "nuxbt", "board"), default="auto",
+                   help="macbt: this Mac's Bluetooth (experimental); nuxbt: this machine's "
+                        "Bluetooth (Linux); board: a Pico W in the Switch dock (any OS). "
+                        "auto: macbt on macOS, nuxbt on Linux if installed, else board")
     p.add_argument("--board", default="onemorecontroller.local",
                    help="the board's address (default: onemorecontroller.local)")
     args = p.parse_args()
@@ -585,11 +593,21 @@ def main():
     print_link(url, url + "/bridge")
 
     if args.backend == "auto":
-        args.backend = "nuxbt" if nuxbt_available() else "board"
+        args.backend = auto_backend()
     if args.dry_run:
         backend = DryRunBackend(args.type)
     elif args.backend == "board":
         backend = BoardBackend(args.board)
+    elif args.backend == "macbt":
+        import macbt
+        if not macbt.available():
+            sys.exit("The Mac Bluetooth backend needs PyObjC: pip install pyobjc-framework-IOBluetooth")
+        if args.type != "pro":
+            log.info("The Mac backend emulates a Pro Controller only; ignoring --type %s", args.type)
+            args.type = "pro"
+        backend = macbt.MacBluetoothBackend(
+            "pro", switch_address=load_settings().get("macSwitch"), pairing=args.pair,
+            on_paired=lambda addr: save_settings({"macSwitch": addr}))
     else:
         backend = NuxbtBackend(args.type, not args.pair)
     app = web.Application()

@@ -4,17 +4,15 @@ Open a link on your iPhone, add it to your Home Screen, and the phone becomes a
 full controller: two sticks, D-pad, ABXY, L/R/ZL/ZR, +/−, Home, Capture and
 stick clicks, with multi-touch and haptic taps.
 
-There are two ways to reach the Switch. Pick one:
+The bridge's own Bluetooth poses as the controller, on a Mac or on Linux:
 
 ```
- A. Mac (or any computer) + a $6 board         no Linux, no sudo
-    iPhone ──Wi-Fi──▶ Mac (bridge) ──Wi-Fi──▶ Pico W ──USB──▶ Switch dock
-                                               a wired controller
-
- B. Raspberry Pi / Linux PC                    no extra hardware
-    iPhone ──Wi-Fi──▶ Pi (bridge) ──Bluetooth──▶ Switch
-                         poses as a Pro Controller or Joy-Con
+ iPhone ──Wi-Fi──▶ Mac or Pi (bridge) ──Bluetooth──▶ Switch
+                    poses as a Pro Controller
 ```
+
+(If Bluetooth won't work for you, a $6 Pico W board in the Switch dock can play
+the controller instead, wired: see [firmware/README.md](firmware/README.md).)
 
 ## Why a bridge is needed
 
@@ -27,24 +25,34 @@ Android allows it.
 So the phone runs the controller screen and sends your touches over Wi-Fi to a
 bridge, which hands them to the Switch:
 
-- **A. With a board (Mac, Linux, anything with Python 3).** macOS can't pose as
-  a Bluetooth controller, so a Raspberry Pi **Pico W** plugged into the Switch
-  dock does it, as a wired controller. Setting it up takes about five minutes and
-  no tools: see [firmware/README.md](firmware/README.md). Then on the Mac:
-  `./start.sh`. Works in docked mode, or handheld with a USB-C adapter.
-- **B. With Linux Bluetooth.** A Raspberry Pi with Bluetooth (3B+, 4, 5,
+- **A. On a Mac (experimental).** The Mac's own Bluetooth poses as a Pro
+  Controller through Apple's IOBluetooth framework, the approach of
+  [joycontrol-macos](https://github.com/joeyj/joycontrol-macos), speaking the
+  controller protocol from NUXBT. No extra hardware, no sudo. macOS doesn't let
+  apps change how the Mac identifies itself over Bluetooth (it stays a
+  "computer"), so whether a given Switch accepts it is still being tested.
+- **B. On Linux.** A Raspberry Pi with Bluetooth (3B+, 4, 5,
   Zero 2 W) or a Linux PC with Bluetooth, running **Python 3.11 or newer**,
   uses [NUXBT](https://github.com/hannahbee91/nuxbt) (the maintained fork of
   NXBT, built on the earlier *joycontrol* research) to appear to the Switch as a
   real wireless controller. Raspberry Pi OS Bookworm, Debian 12 and Ubuntu 24.04
   have a new enough Python; on Ubuntu 22.04 the setup script installs `python3.11`.
 
-The iPhone and the bridge (and the board, for A) must be on the same Wi-Fi.
+The iPhone and the bridge must be on the same Wi-Fi.
 
 ## Start it
 
-**A. On a Mac with the board:** set up the board once ([firmware/README.md](firmware/README.md)),
-then run `./start.sh`. The first run installs the Python packages; no password needed.
+**A. On a Mac:** run `./start.sh`. The first run installs the Python packages
+(no password). Then, to pair:
+
+1. Keep **System Settings → Bluetooth** open on the Mac (the bridge opens it). The
+   Mac can only be found while it's open.
+2. On the Switch: **Controllers → Change Grip/Order**.
+3. If the Mac asks to connect, click **Connect**. The dashboard turns green.
+
+After that it reconnects by itself. If pairing doesn't work, try renaming the Mac
+to `Pro Controller` (System Settings → General → About → Name; rename it back after),
+and send the log from the dashboard's Details panel.
 
 **B. On a Pi (or Linux PC):**
 
@@ -117,7 +125,8 @@ any of these options through to the bridge.
 | `server.py --type left` / `--type right` | A single sideways Joy-Con (adds SL/SR) |
 | `server.py --pair` | Ignore saved Switches and pair again |
 | `server.py --port 9000` | Use another port |
-| `server.py --backend board` | Use the board (default on macOS, or on Linux without NUXBT) |
+| `server.py --backend macbt` | The Mac's Bluetooth (default on macOS) |
+| `server.py --backend board` | Use the Pico W board (default on Linux without NUXBT) |
 | `server.py --board 192.168.1.50` | The board's address, if `onemorecontroller.local` doesn't resolve |
 | `server.py --dry-run` | No Switch needed: logs your presses. Works on a Mac too, for testing the phone page |
 
@@ -141,7 +150,8 @@ any of these options through to the bridge.
 ## Files
 
 - `start.sh`: one command to install (first time) and start everything
-- `firmware/circuitpython/`: the board's firmware (copy onto a Pico W)
+- `bridge/macbt.py`: the Mac Bluetooth backend; `bridge/switchproto/`: the controller protocol (from NUXBT, MIT)
+- `firmware/circuitpython/`: the optional board's firmware (copy onto a Pico W)
 - `web/index.html`: the phone controller (one file, no build step)
 - `web/bridge.html`: the bridge dashboard
 - `web/theme.css`: colors and controls shared by both pages

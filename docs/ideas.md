@@ -12,8 +12,10 @@ Home Screen keep the old name until it's re-added.
 
 ## 2. Run the bridge on a Mac (and any Unix)
 
-**Built (2026-12-12):** option A, as a Pico W wired controller over USB, with Wi-Fi from the
-bridge. See `firmware/README.md` and the `board` backend in `bridge/server.py`.
+**Built (2026-12-12):** the Mac's own Bluetooth as the controller (`bridge/macbt.py`,
+experimental, untested with a Switch). Checked on macOS 15.7: publishing the
+gamepad record and listening on PSM 17/19 work; raw HCI writes (class of device,
+name) are silently ignored. The Pico W board (`firmware/`) stays as a wired fallback.
 
 The bridge has two halves:
 

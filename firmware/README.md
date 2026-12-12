@@ -1,9 +1,9 @@
-# The board: play from a Mac (no Linux)
+# The board (optional): a wired fallback
 
-A Mac can't pose as a Switch controller over Bluetooth: macOS reserves the
-Bluetooth channels a controller needs. So a tiny board does that one job. It
-plugs into the Switch like a wired controller, and the Mac (running the bridge)
-sends it your phone's input over Wi-Fi.
+You don't need this: on a Mac or Linux the bridge's own Bluetooth plays the
+controller. The board is a fallback if Bluetooth pairing doesn't work for you.
+It plugs into the Switch like a wired controller, and the bridge sends it your
+phone's input over Wi-Fi.
 
 ```
  iPhone ──Wi-Fi──▶ Mac (bridge) ──Wi-Fi──▶ Pico W ──USB──▶ Switch dock
@@ -36,7 +36,7 @@ From then on the board starts by itself whenever the Switch powers its USB.
 
 ## Play
 
-On the Mac: `./start.sh`. The dashboard shows "Looking for your board", then
+On the Mac: `./start.sh --backend board`. The dashboard shows "Looking for your board", then
 "Switch connected" once the board answers. Open the controller on your phone as usual.
 
 ## Good to know

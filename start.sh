@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # Start Phone Pad: one command, nothing to remember.
 #
-#   ./start.sh                  start the bridge and open the dashboard
-#                               macOS: talks to the Switch through the board (firmware/)
-#                               Linux: this machine's Bluetooth, or the board if asked
-#   ./start.sh --backend board  use the board on Linux too (no Bluetooth setup, no sudo)
+#   ./start.sh                  start the bridge and open the dashboard; the Mac or
+#                               Linux machine's own Bluetooth poses as a controller
+#   ./start.sh --backend board  use the Pico W board instead (firmware/; no sudo)
 #   ./start.sh --dry-run        test mode anywhere (no Switch, no sudo)
 #   ./start.sh --service        start automatically at every boot (Linux)
 #
@@ -29,7 +28,7 @@ for ((i = 0; i < ${#ARGS[@]}; i++)); do
     --backend) [[ "${ARGS[i + 1]:-}" == board ]] && BOARD=1 ;;
     --backend=board) BOARD=1 ;;
     --service) exec ./setup-pi.sh --service ;;
-    -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   esac
 done
 DASH="http://localhost:$PORT/bridge"
@@ -58,16 +57,14 @@ open_when_ready() {
 
 if [[ "$(uname)" == Darwin ]]; then
   # macOS: only Python packages are needed (no Bluetooth setup, no sudo).
-  if ! .venv/bin/python -c 'import aiohttp, qrcode' 2>/dev/null; then
+  if ! .venv/bin/python -c 'import aiohttp, qrcode, IOBluetooth' 2>/dev/null; then
     say "First run: setting up Python packages (about a minute)"
     python3 -m venv .venv
     .venv/bin/pip install -q --upgrade pip
     .venv/bin/pip install -q -r bridge/requirements.txt
   fi
-  # macOS can't pose as a controller itself, so it always goes through the board.
-  [[ $DRY -eq 1 || $BOARD -eq 1 ]] || ARGS+=(--backend board)
   if [[ $DRY -eq 1 ]]; then say "Starting in test mode. Opening ${bold}$DASH${off}"
-  else say "Starting. The Switch connection goes through the board (see firmware/README.md). Opening ${bold}$DASH${off}"; fi
+  else say "Starting. This Mac's Bluetooth will act as the controller. Opening ${bold}$DASH${off}"; fi
   open_when_ready &
   exec .venv/bin/python bridge/server.py "${ARGS[@]+"${ARGS[@]}"}"
 fi

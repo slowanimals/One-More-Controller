@@ -330,6 +330,11 @@
           <li><span class="n">2</span><span>Open <b>Controllers</b> → <b>Change Grip/Order</b> and leave it open.</span></li>
           <li><span class="n">3</span><span>Your phone shows up as a controller within about <b>10 seconds</b>.</span></li>
         </ol>
+        <ol class="steps" id="macSteps" hidden>
+          <li><span class="n">1</span><span>On this Mac, keep <b>System Settings → Bluetooth</b> open (it just opened). The Mac can only be found while it's open.</span></li>
+          <li><span class="n">2</span><span>On the Switch: <b>Controllers</b> → <b>Change Grip/Order</b>, and leave it open.</span></li>
+          <li><span class="n">3</span><span>If the Mac asks to connect or pair, click <b>Connect</b>. Then this turns green.</span></li>
+        </ol>
         <div class="hero-actions" id="heroActions"></div>
       </div>
       <div class="hero-meta">
@@ -514,7 +519,7 @@
 
   // ---------- hero ----------
   const hero = $("hero");
-  let boardHost = "";
+  let boardHost = "", backendKind = "";
   let lastHeroKey = "";
   function setHero(key, s) {
     if (key === lastHeroKey) return;
@@ -524,7 +529,8 @@
     $("eyebrow").textContent = s.eyebrow;
     $("heroTitle").textContent = s.title;
     $("heroBody").innerHTML = s.body.replace("{board}", boardHost);
-    $("pairSteps").hidden = !s.steps;
+    $("pairSteps").hidden = !s.steps || backendKind === "macbt";
+    $("macSteps").hidden = !s.steps || backendKind !== "macbt";
     const box = $("heroActions");
     box.textContent = "";
     for (const [label, cmd, cls] of s.actions || []) {
@@ -701,13 +707,14 @@
         drawQR(m.hello.qr);
         restartingUntil = 0;
         // A board is always a wired Pro Controller: no Joy-Con modes, no pairing.
-        const board = m.hello.backend === "board";
-        boardHost = m.hello.board || "";
-        $("seg").hidden = board; $("pairBtn").hidden = board;
+        const board = m.hello.backend === "board", mac = m.hello.backend === "macbt";
+        backendKind = m.hello.backend; boardHost = m.hello.board || "";
+        $("seg").hidden = board || mac; $("pairBtn").hidden = board;
         $("ctlHint").textContent = board
           ? "The board is a wired Pro Controller, plugged into the Switch dock. It works in every game."
+          : mac ? "This Mac's Bluetooth acts as a Pro Controller (experimental). It works in every game."
           : "Pro Controller works in every game. A single sideways Joy-Con adds SL and SR.";
-        $("ctlNote").textContent = board ? "Board · " + boardHost : "";
+        $("ctlNote").textContent = board ? "Board · " + boardHost : mac ? "Mac Bluetooth" : "";
         lastHeroKey = "";
       }
       if (m.log) addLog(m.log);
