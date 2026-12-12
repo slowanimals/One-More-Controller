@@ -5,26 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Phone Pad">
-<meta name="theme-color" content="#0c0e12">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Connect Anything">
+<meta name="theme-color" content="#eceef1">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Phone Pad</title>
+<title>Connect Anything</title>
 <link rel="stylesheet" href="theme.css">
 <style>
-  :root {
-    --btn: #282c35;
-    --btn-hi: #343a46;
-  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; height: 100%; overflow: hidden; color: var(--ink);
-    background:
-      radial-gradient(60vw 90vh at 0% 50%, rgba(139, 124, 246, 0.09), transparent 70%),
-      radial-gradient(60vw 90vh at 100% 50%, rgba(242, 169, 59, 0.06), transparent 70%),
-      var(--bg);
-    font: 600 15px/1.2 var(--font);
+    background: linear-gradient(180deg, var(--bg-top), rgba(249, 250, 251, 0) 60%), var(--pinstripe), var(--bg);
+    font: 700 15px/1.2 var(--font);
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     touch-action: none; overscroll-behavior: none;
   }
@@ -38,31 +31,26 @@
   .shoulders { display: flex; gap: 8px; }
   .right .shoulders { flex-direction: row-reverse; }
   .shoulder {
-    flex: 1; height: 13vh; min-height: 40px; border-radius: 14px;
+    flex: 1; height: 13vh; min-height: 40px; border-radius: 16px;
     display: grid; place-items: center; background: var(--btn-face); box-shadow: var(--btn-shadow);
-    font-size: 16px; letter-spacing: 0.02em; color: #c9ceda;
+    font-size: 16px; font-weight: 800; color: #8c949e;
   }
-  .left .shoulder { border-top-left-radius: 32px; }
-  .right .shoulder { border-top-right-radius: 32px; }
+  .left .shoulder { border-top-left-radius: 34px; }
+  .right .shoulder { border-top-right-radius: 34px; }
   .cell { display: grid; place-items: center; min-height: 0; position: relative; }
 
-  /* Buttons: press feedback is instant (no easing on the way down). */
-  [data-b] { transition: transform 90ms var(--ease), box-shadow 90ms var(--ease), background 90ms linear; }
-  [data-b].on { transform: scale(0.93); transition-duration: 0ms; color: #fff; }
-  .left [data-b].on, .left .dpad .on {
-    background: linear-gradient(180deg, rgba(139, 124, 246, 0.55), rgba(139, 124, 246, 0.32));
-    box-shadow: inset 0 0 0 1.5px var(--left), 0 0 22px var(--left-glow);
-  }
-  .right [data-b].on, .mid [data-b].on {
-    background: linear-gradient(180deg, rgba(242, 169, 59, 0.55), rgba(242, 169, 59, 0.3));
-    box-shadow: inset 0 0 0 1.5px var(--right), 0 0 22px var(--right-glow);
+  /* Buttons: white plastic; pressing lights them blue instantly. */
+  [data-b] { transition: transform 110ms var(--bounce), box-shadow 110ms var(--ease), background 110ms linear, color 110ms linear; }
+  [data-b].on, .dpad .on {
+    transform: scale(0.93); transition-duration: 0ms;
+    background: var(--btn-press); box-shadow: var(--btn-press-shadow); color: var(--accent-ink);
   }
 
   .face { position: relative; width: min(36vh, 100%); aspect-ratio: 1; }
   .face > div {
     position: absolute; width: 36%; height: 36%; border-radius: 50%;
     display: grid; place-items: center; background: var(--btn-face); box-shadow: var(--btn-shadow);
-    font-size: 21px; color: #dfe3ec;
+    font-size: 22px; font-weight: 800; color: #8c949e;
   }
   .face .n { left: 32%; top: 0; }
   .face .s { left: 32%; bottom: 0; }
@@ -71,36 +59,37 @@
 
   .dpad { position: relative; width: min(36vh, 100%); aspect-ratio: 1; }
   .dpad > div {
-    position: absolute; width: 34%; height: 34%; border-radius: 12px;
+    position: absolute; width: 34%; height: 34%; border-radius: 14px;
     background: var(--btn-face); box-shadow: var(--btn-shadow);
-    display: grid; place-items: center; color: var(--muted); font-size: 13px; pointer-events: none;
-    transition: transform 90ms var(--ease), box-shadow 90ms var(--ease), color 90ms linear;
+    display: grid; place-items: center; color: #a3aab3; font-size: 13px; pointer-events: none;
+    transition: transform 110ms var(--bounce), box-shadow 110ms var(--ease), background 110ms linear, color 110ms linear;
   }
   .dpad .n { left: 33%; top: 0; } .dpad .s { left: 33%; bottom: 0; }
   .dpad .w { left: 0; top: 33%; } .dpad .e { right: 0; top: 33%; }
-  .dpad .on { color: #fff; transform: scale(0.93); transition-duration: 0ms; }
 
   /* Sticks: the whole cell is the touch zone, the base is just the picture. */
   .stick-zone { width: 100%; height: 100%; display: grid; place-items: center; }
   .stick-base {
     width: min(34vh, 92%); aspect-ratio: 1; border-radius: 50%; position: relative;
-    background: radial-gradient(circle at 50% 45%, #0e1014 0 52%, #191c23 53% 100%);
-    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), inset 0 6px 18px rgba(0, 0, 0, 0.6), 0 1px 0 rgba(255, 255, 255, 0.04);
+    background: radial-gradient(circle at 50% 40%, #dfe3e8 0 52%, #eceff2 53% 100%);
+    box-shadow: inset 0 0 0 2px #d2d8df, inset 0 6px 14px rgba(50, 60, 75, 0.14), 0 2px 0 #fff;
     pointer-events: none;
   }
   .knob {
     position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%;
-    background: radial-gradient(circle at 50% 35%, #50576a, #3a404d 70%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 16px rgba(0, 0, 0, 0.55);
+    background: radial-gradient(circle at 50% 30%, #ffffff 0 35%, #e9edf1 75%);
+    box-shadow: inset 0 0 0 2px #cfd5dc, 0 3px 0 #c3cad2, 0 8px 16px rgba(50, 60, 75, 0.22);
     will-change: transform; transition: background 120ms linear, box-shadow 120ms linear;
   }
-  .left .stick-zone.active .knob { background: radial-gradient(circle at 50% 35%, #a89cf9, var(--left) 70%); box-shadow: 0 0 24px var(--left-glow), 0 6px 16px rgba(0, 0, 0, 0.5); }
-  .right .stick-zone.active .knob { background: radial-gradient(circle at 50% 35%, #f7c475, var(--right) 70%); box-shadow: 0 0 24px var(--right-glow), 0 6px 16px rgba(0, 0, 0, 0.5); }
-  .stick-zone.click .knob { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .stick-zone.active .knob {
+    background: radial-gradient(circle at 50% 30%, #ffffff 0 20%, var(--accent-hi) 55%, var(--accent) 90%);
+    box-shadow: inset 0 0 0 2px var(--accent-ink), 0 3px 0 var(--accent-ink), 0 0 22px var(--accent-glow);
+  }
+  .stick-zone.click .knob { outline: 4px solid var(--accent); outline-offset: 3px; }
   .sclick {
-    position: absolute; bottom: 2px; width: 48px; height: 30px; border-radius: 15px;
+    position: absolute; bottom: 2px; width: 50px; height: 32px; border-radius: 16px;
     background: var(--btn-face); box-shadow: var(--btn-shadow);
-    display: grid; place-items: center; font-size: 12px; color: var(--muted);
+    display: grid; place-items: center; font-size: 12px; color: #8c949e;
   }
   .left .sclick { right: 0; } .right .sclick { left: 0; }
 
@@ -108,77 +97,79 @@
   .mid { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 0; padding-top: 4px; }
   .row { display: flex; gap: 12px; justify-content: center; width: 100%; }
   .small {
-    width: 50px; height: 50px; border-radius: 50%; background: var(--btn-face); box-shadow: var(--btn-shadow);
-    display: grid; place-items: center; font-size: 22px; color: #d3d8e2;
+    width: 52px; height: 52px; border-radius: 50%; background: var(--btn-face); box-shadow: var(--btn-shadow);
+    display: grid; place-items: center; font-size: 22px; color: #8c949e;
   }
-  .small.sq { border-radius: 14px; font-size: 15px; }
-  .sl { display: none; width: 62px; height: 36px; border-radius: 11px; background: var(--btn-face); box-shadow: var(--btn-shadow);
-        place-items: center; font-size: 13px; }
+  .small.sq { border-radius: 16px; font-size: 15px; }
+  .small[data-b="HOME"] { color: var(--accent); }
+  .sl { display: none; width: 64px; height: 38px; border-radius: 19px; background: var(--btn-face); box-shadow: var(--btn-shadow);
+        place-items: center; font-size: 13px; color: #8c949e; }
   body.joycon .sl { display: grid; }
-  body.joycon .unused { opacity: .22; }
+  body.joycon .unused { opacity: .25; }
 
   #status {
     margin-top: auto; display: inline-flex; align-items: center; gap: 7px; max-width: 100%;
-    padding: 7px 12px; border-radius: 999px; background: rgba(20, 23, 29, 0.85);
-    border: 1px solid var(--line); font-size: 12px; font-weight: 550; color: var(--muted);
+    padding: 7px 13px; border-radius: 999px; background: #fff;
+    box-shadow: inset 0 0 0 2px var(--line), 0 2px 0 #d3d9e0; font-size: 12px; font-weight: 750; color: var(--muted);
   }
   #stext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
-  #lat { font: 500 11px var(--mono); color: var(--faint); white-space: nowrap; }
+  #lat { font: 600 11px var(--mono); color: var(--faint); white-space: nowrap; }
   #lat:empty { display: none; }
   #gear {
-    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted);
-    padding: 7px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line);
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 750; color: var(--muted);
+    padding: 7px 14px; border-radius: 999px; background: var(--btn-face); box-shadow: var(--btn-shadow);
   }
-  #gear svg { width: 14px; height: 14px; }
+  #gear svg { width: 14px; height: 14px; color: var(--accent); }
 
   /* Overlays */
   .overlay {
     position: fixed; inset: 0; display: grid; z-index: 10; place-items: center; text-align: center;
-    padding: 24px; font-size: 18px; line-height: 1.5; background: rgba(6, 7, 10, 0.72);
-    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    padding: 24px; font-size: 19px; font-weight: 800; line-height: 1.5; color: var(--ink);
+    background: rgba(236, 238, 241, 0.78);
+    -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
     opacity: 0; visibility: hidden; transition: opacity var(--t) var(--ease), visibility 0s var(--t);
   }
   .overlay.show { opacity: 1; visibility: visible; transition: opacity var(--t) var(--ease); }
-  .overlay small { color: var(--muted); font-size: 14px; font-weight: 500; }
+  .overlay small { color: var(--muted); font-size: 14px; font-weight: 600; }
   @media (orientation: portrait) { #rotate { opacity: 1; visibility: visible; } }
-  #rotate svg { width: 56px; height: 56px; color: var(--muted); margin-bottom: 10px; animation: tilt 2.4s var(--ease) infinite; }
+  #rotate svg { width: 60px; height: 60px; color: var(--accent); margin-bottom: 10px; animation: tilt 2.4s var(--ease) infinite; }
   @keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
 
   /* Settings sheet */
   #settings { place-items: end center; padding: 0; }
   #settings .card {
-    width: min(460px, 100vw); max-height: 92vh; overflow: auto; text-align: left;
+    width: min(480px, 100vw); max-height: 92vh; overflow: auto; text-align: left;
     padding: 10px 22px max(18px, env(safe-area-inset-bottom));
-    background: var(--surface); border: 1px solid var(--line-strong); border-bottom: 0;
-    border-radius: 22px 22px 0 0; box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.5);
-    transform: translateY(100%); transition: transform 300ms var(--ease);
+    background: #fff; border-radius: 28px 28px 0 0;
+    box-shadow: inset 0 0 0 2px var(--line), 0 -14px 40px rgba(50, 60, 75, 0.18);
+    transform: translateY(100%); transition: transform 360ms var(--bounce);
   }
   #settings.show .card { transform: none; }
-  #settings .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--surface-3); margin: 0 auto 10px; }
-  #settings h2 { margin: 0 0 4px; font-size: 17px; font-weight: 650; }
-  #settings label { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 0; font-size: 15px; font-weight: 550; border-bottom: 1px solid var(--line); }
-  #settings label small { display: block; color: var(--muted); font-size: 12px; font-weight: 450; margin-top: 2px; }
+  #settings .grab { width: 40px; height: 6px; border-radius: 3px; background: var(--surface-3); margin: 0 auto 10px; }
+  #settings h2 { margin: 0 0 4px; font-size: 19px; font-weight: 800; }
+  #settings label { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 0; font-size: 15.5px; font-weight: 750; border-bottom: 2px solid var(--surface-2); }
+  #settings label small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; margin-top: 2px; }
   #settings .range { width: 150px; }
-  #deadVal { font: 500 12px var(--mono); color: var(--muted); min-width: 30px; text-align: right; }
-  #settings .foot { display: flex; gap: 10px; margin-top: 14px; }
+  #deadVal { font: 600 12px var(--mono); color: var(--muted); min-width: 30px; text-align: right; }
+  #settings .foot { display: flex; gap: 10px; margin-top: 16px; }
   #settings .foot > * {
-    flex: 1; display: grid; place-items: center; min-height: 44px; border-radius: 12px; border: 0;
-    font: 600 15px var(--font); text-decoration: none;
+    flex: 1; display: grid; place-items: center; min-height: 48px; border-radius: 999px; border: 0;
+    font: 800 15px var(--font); text-decoration: none;
   }
-  #dashLink { background: var(--surface-2); color: var(--ink); border: 1px solid var(--line-strong) !important; }
-  #close { background: var(--ink); color: #0c0e12; }
+  #dashLink { background: var(--btn-face); color: var(--ink); box-shadow: var(--btn-shadow); }
+  #close { color: #fff; background: linear-gradient(180deg, var(--accent-hi), var(--accent));
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4), inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 2px 0 var(--accent-ink), 0 6px 14px var(--accent-glow); }
 
   #install {
     position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 5;
     display: none; align-items: center; gap: 10px; transform: translateX(-50%);
-    padding: 8px 8px 8px 14px; border-radius: 14px; font-size: 13px; font-weight: 550;
-    background: rgba(27, 31, 39, 0.92); border: 1px solid var(--line-strong);
-    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-    animation: rise 320ms var(--ease);
+    padding: 8px 8px 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--ink);
+    background: #fff; box-shadow: inset 0 0 0 2.5px var(--accent), 0 8px 22px rgba(31, 168, 224, 0.22);
+    animation: rise 360ms var(--bounce);
   }
-  #install b { font-weight: 650; }
-  #install button { border: 0; background: var(--surface-3); color: var(--muted); width: 28px; height: 28px; border-radius: 9px; font-size: 15px; }
-  @keyframes rise { from { transform: translate(-50%, 20px); opacity: 0; } }
+  #install b { font-weight: 800; color: var(--accent-ink); }
+  #install button { border: 0; background: var(--surface-2); color: var(--muted); width: 28px; height: 28px; border-radius: 50%; font-size: 14px; font-weight: 800; }
+  @keyframes rise { from { transform: translate(-50%, 24px); opacity: 0; } }
   #haptic { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
 </style>
 </head>

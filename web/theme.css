@@ -1,45 +1,60 @@
 /* Phone Pad: shared design tokens for the controller (index.html) and the
-   bridge dashboard (bridge.html). No build step, no web fonts. */
+   bridge dashboard (bridge.html). A bright, glossy, late-2000s console-menu
+   look: white plastic, pinstripes, rounded type, one sky-blue accent.
+   No build step, no web fonts. */
 :root {
-  color-scheme: dark;
+  color-scheme: light;
 
-  --bg: #0c0e12;
-  --surface: #14171d;
-  --surface-2: #1b1f27;
-  --surface-3: #242934;
-  --line: rgba(255, 255, 255, 0.07);
-  --line-strong: rgba(255, 255, 255, 0.12);
+  --bg: #eceef1;
+  --bg-top: #f9fafb;
+  --pinstripe: repeating-linear-gradient(0deg, transparent 0 3px, rgba(60, 70, 85, 0.035) 3px 4px);
+  --surface: #ffffff;
+  --surface-2: #f3f5f7;
+  --surface-3: #e2e6eb;
+  --line: #dde1e6;
+  --line-strong: #c6cdd5;
 
-  --ink: #eef1f6;
-  --muted: #9199aa;
-  --faint: #5f6676;
+  --ink: #3d434a;
+  --muted: #7f8791;
+  --faint: #aab1ba;
 
-  --left: #8b7cf6;            /* left half / Joy-Con (L) */
-  --left-soft: rgba(139, 124, 246, 0.16);
-  --left-glow: rgba(139, 124, 246, 0.45);
-  --right: #f2a93b;           /* right half / Joy-Con (R) */
-  --right-soft: rgba(242, 169, 59, 0.16);
-  --right-glow: rgba(242, 169, 59, 0.45);
+  --accent: #1fa8e0;          /* sky blue */
+  --accent-hi: #5ccdf5;
+  --accent-soft: rgba(31, 168, 224, 0.13);
+  --accent-glow: rgba(31, 168, 224, 0.42);
+  --accent-ink: #128cc0;      /* blue that reads as text on white */
 
-  --ok: #3ccf7a;
-  --warn: #f2b33d;
-  --bad: #f0564a;
-  --idle: #6b7282;
+  /* The controller's halves both use the accent; kept as names for clarity. */
+  --left: var(--accent);  --left-soft: var(--accent-soft);  --left-glow: var(--accent-glow);
+  --right: var(--accent); --right-soft: var(--accent-soft); --right-glow: var(--accent-glow);
 
-  --r-sm: 10px;
-  --r-md: 14px;
-  --r-lg: 22px;
+  --ok: #4fbf2a;
+  --warn: #f0a020;
+  --bad: #e5483d;
+  --idle: #b3bac3;
 
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --r-sm: 12px;
+  --r-md: 16px;
+  --r-lg: 26px;
+
+  --font: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Varela Round", "Nunito",
+          "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --bounce: cubic-bezier(0.34, 1.56, 0.64, 1);
   --t-fast: 120ms;
   --t: 220ms;
 
-  /* Raised, tactile control surface */
-  --btn-face: linear-gradient(180deg, #2f3440 0%, #252a34 100%);
-  --btn-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 0 rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.28);
+  /* White glossy plastic: a bright top, a soft bottom, a grey rim. */
+  --gloss: linear-gradient(180deg, #ffffff 0%, #fbfcfd 46%, #eef1f4 54%, #e6eaee 100%);
+  --btn-face: linear-gradient(180deg, #ffffff 0%, #f4f6f8 55%, #e7ebef 100%);
+  --btn-shadow: inset 0 0 0 2px #d2d8df, inset 0 3px 0 rgba(255, 255, 255, 0.9),
+                0 2px 0 #c3cad2, 0 6px 14px rgba(50, 60, 75, 0.12);
+  --btn-press: linear-gradient(180deg, #e3f5fd 0%, #c5ebfb 100%);
+  --btn-press-shadow: inset 0 0 0 3px var(--accent), inset 0 2px 6px rgba(18, 140, 192, 0.25),
+                      0 0 0 4px rgba(31, 168, 224, 0.18), 0 0 18px var(--accent-glow);
+  --tile-shadow: 0 1px 0 rgba(255, 255, 255, 0.9) inset, 0 2px 0 #d3d9e0, 0 10px 26px rgba(50, 60, 75, 0.09);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -47,41 +62,43 @@
   *, *::before, *::after { animation-duration: 0ms !important; animation-iteration-count: 1 !important; }
 }
 
-/* Status dot, shared */
+/* Status dot: a little glossy bead */
 .dot {
-  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-  background: var(--idle); flex: none;
-  transition: background var(--t) var(--ease), box-shadow var(--t) var(--ease);
+  display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, var(--c, var(--idle)) 45%);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+  transition: box-shadow var(--t) var(--ease);
 }
-.dot.ok   { background: var(--ok);   box-shadow: 0 0 0 3px rgba(60, 207, 122, 0.18); }
-.dot.warn { background: var(--warn); box-shadow: 0 0 0 3px rgba(242, 179, 61, 0.18); }
-.dot.bad  { background: var(--bad);  box-shadow: 0 0 0 3px rgba(240, 86, 74, 0.18); }
+.dot.ok   { --c: var(--ok);   box-shadow: 0 0 0 3px rgba(79, 191, 42, 0.18); }
+.dot.warn { --c: var(--warn); box-shadow: 0 0 0 3px rgba(240, 160, 32, 0.2); }
+.dot.bad  { --c: var(--bad);  box-shadow: 0 0 0 3px rgba(229, 72, 61, 0.18); }
 
-/* iOS-style switch */
+/* Switch toggle */
 input.toggle {
   appearance: none; -webkit-appearance: none; margin: 0; flex: none;
-  width: 46px; height: 28px; border-radius: 14px; position: relative; cursor: pointer;
-  background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--line-strong);
-  transition: background var(--t) var(--ease);
+  width: 52px; height: 30px; border-radius: 15px; position: relative; cursor: pointer;
+  background: linear-gradient(180deg, #dfe3e8, #eceff2); box-shadow: inset 0 0 0 2px #cdd3da, inset 0 2px 4px rgba(0, 0, 0, 0.08);
+  transition: background var(--t) var(--ease), box-shadow var(--t) var(--ease);
 }
 input.toggle::after {
-  content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
-  background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-  transition: transform var(--t) var(--ease);
+  content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--btn-face); box-shadow: inset 0 0 0 1.5px #cdd3da, 0 2px 4px rgba(0, 0, 0, 0.15);
+  transition: transform var(--t) var(--bounce);
 }
-input.toggle:checked { background: var(--ok); box-shadow: none; }
-input.toggle:checked::after { transform: translateX(18px); }
+input.toggle:checked {
+  background: linear-gradient(180deg, var(--accent-hi), var(--accent));
+  box-shadow: inset 0 0 0 2px var(--accent-ink), inset 0 2px 4px rgba(0, 0, 0, 0.12);
+}
+input.toggle:checked::after { transform: translateX(22px); }
 
 /* Range slider */
-input.range {
-  appearance: none; -webkit-appearance: none; height: 28px; background: transparent; margin: 0; cursor: pointer;
-}
-input.range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--surface-3); }
-input.range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--surface-3); }
+input.range { appearance: none; -webkit-appearance: none; height: 30px; background: transparent; margin: 0; cursor: pointer; }
+input.range::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: #dfe3e8; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12); }
+input.range::-moz-range-track { height: 8px; border-radius: 4px; background: #dfe3e8; }
 input.range::-webkit-slider-thumb {
-  -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 50%;
-  background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  -webkit-appearance: none; width: 26px; height: 26px; margin-top: -9px; border-radius: 50%;
+  background: var(--btn-face); box-shadow: inset 0 0 0 2px var(--accent), 0 2px 5px rgba(0, 0, 0, 0.18);
 }
-input.range::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #fff; }
+input.range::-moz-range-thumb { width: 26px; height: 26px; border: 2px solid var(--accent); border-radius: 50%; background: #fff; }
 
-:focus-visible { outline: 2px solid var(--left); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--accent-hi); outline-offset: 2px; }
