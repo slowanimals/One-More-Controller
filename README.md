@@ -23,7 +23,10 @@ small Linux machine. That machine uses [NUXBT](https://github.com/hannahbee91/nu
 appear to the Switch as a real wireless controller.
 
 **What you need:** any Raspberry Pi with Bluetooth (3B+, 4, 5, Zero 2 W) or a
-Linux PC/laptop with Bluetooth. The iPhone and bridge must be on the same Wi-Fi.
+Linux PC/laptop with Bluetooth, running **Python 3.11 or newer** (NUXBT
+requires it: Raspberry Pi OS Bookworm, Debian 12 and Ubuntu 24.04 have it;
+on Ubuntu 22.04 the setup script installs `python3.11` for you). The iPhone
+and bridge must be on the same Wi-Fi.
 
 ## Setup (once)
 

@@ -13,10 +13,39 @@ sudo apt-get update
 sudo apt-get install -y python3 python3-venv python3-dev pkg-config \
   libdbus-1-dev libglib2.0-dev libcairo2-dev libgirepository1.0-dev bluez
 
+echo "==> Finding Python 3.11 or newer (NUXBT needs it)"
+PY=""
+for cand in python3 python3.13 python3.12 python3.11; do
+  if command -v "$cand" >/dev/null 2>&1 &&
+     "$cand" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+    PY="$cand"; break
+  fi
+done
+if [[ -z "$PY" ]]; then
+  # Ubuntu 22.04 ships 3.10 but has 3.11 in its repos; try that.
+  sudo apt-get install -y python3.11 python3.11-venv python3.11-dev 2>/dev/null && PY=python3.11
+fi
+if [[ -z "$PY" ]]; then
+  echo "!! NUXBT needs Python 3.11+, but this system has $(python3 --version 2>&1)."
+  echo "   Upgrade the OS (Raspberry Pi OS Bookworm, Debian 12, Ubuntu 24.04 all work)"
+  echo "   or install Python 3.11+ another way (e.g. 'uv python install 3.12'), then rerun."
+  exit 1
+fi
+echo "   using $PY ($("$PY" --version))"
+
 echo "==> Creating Python environment in .venv"
-python3 -m venv .venv
+rm -rf .venv
+"$PY" -m venv .venv
 .venv/bin/pip install --upgrade pip
-.venv/bin/pip install nuxbt -r bridge/requirements.txt
+# PyGObject 3.51+ needs GLib 2.80+; older distros (Pi OS Bookworm, Ubuntu
+# 22.04) must stay on 3.50.x or the build fails.
+PIN=()
+if ! pkg-config --atleast-version=2.80 glib-2.0; then
+  PIN=("PyGObject<3.51")
+else
+  sudo apt-get install -y libgirepository-2.0-dev
+fi
+.venv/bin/pip install nuxbt ${PIN[@]+"${PIN[@]}"} -r bridge/requirements.txt
 
 echo "==> Turning off BlueZ's input plugin so the Pi can act as a controller"
 # This stops the Pi from using Bluetooth keyboards/mice itself. Undo later
