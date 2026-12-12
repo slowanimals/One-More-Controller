@@ -481,11 +481,13 @@
   };
   window.addEventListener("pointerup", end);
   window.addEventListener("pointercancel", end);
-  // iOS: stop long-press menus, double-tap zoom and pinch.
+  // iOS: stop long-press menus and pinch. Double-tap zoom is already off via
+  // touch-action: none; a dblclick listener would make Safari hold every tap
+  // for ~300 ms waiting for a second one, which delays the iPhone haptic.
   pad.addEventListener("touchstart", e => {
     if (!(iosHaptics && optHaptic.checked && e.target.closest(".hx"))) e.preventDefault();
   }, { passive: false });
-  for (const t of ["touchmove", "gesturestart", "contextmenu", "dblclick"])
+  for (const t of ["touchmove", "gesturestart", "contextmenu"])
     pad.addEventListener(t, e => e.preventDefault(), { passive: false });
 
   function releaseAll() {
