@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "ui-design": {
+      "commit": "bb66c42c14385784d196b8b5c833946f082957f0",
+      "computedHash": "47a23ab296c9205db01e23a9e4a476a500425bf49da54878b5f8f2852a44f8a9",
+      "skillPath": "skills/ui-design/SKILL.md",
+      "source": "uxpilot-ai/frontend-design-skill",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

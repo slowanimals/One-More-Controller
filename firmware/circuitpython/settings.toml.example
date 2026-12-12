@@ -1,0 +1,8 @@
+# Copy this file to the CIRCUITPY drive as settings.toml and fill it in.
+# The Pico W only joins 2.4 GHz Wi-Fi.
+CIRCUITPY_WIFI_SSID = "your Wi-Fi name"
+CIRCUITPY_WIFI_PASSWORD = "your Wi-Fi password"
+
+# The bridge looks for <name>.local (default onemorecontroller). Change it only
+# if you have two boards, then start the bridge with --board <name>.local
+OMC_HOSTNAME = "onemorecontroller"

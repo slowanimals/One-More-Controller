@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dfe3e8"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9ced6"/>
+      <stop offset="1" stop-color="#aab1bb"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5ccdf5"/>
+      <stop offset="1" stop-color="#128cc0"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#2b3440" flood-opacity=".28"/>
+    </filter>
+  </defs>
+  <!-- macOS icon grid: 824 px tile centred in 1024 -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#rim)" filter="url(#shadow)"/>
+  <rect x="108" y="108" width="808" height="808" rx="178" fill="url(#tile)"/>
+  <!-- controller body -->
+  <path d="M352 372h320c96 0 168 82 158 178l-14 132c-7 66-89 92-133 42l-62-70H403l-62 70c-44 50-126 24-133-42l-14-132c-10-96 62-178 158-178z"
+        fill="url(#blue)"/>
+  <path d="M352 384h320c70 0 126 44 146 104-120-40-492-40-612 0 20-60 76-104 146-104z" fill="url(#gloss)" opacity=".55"/>
+  <!-- stick -->
+  <circle cx="370" cy="520" r="62" fill="#ffffff" opacity=".95"/>
+  <circle cx="370" cy="520" r="34" fill="#cfe9f6"/>
+  <!-- buttons -->
+  <circle cx="654" cy="470" r="30" fill="#fff"/>
+  <circle cx="714" cy="530" r="30" fill="#fff"/>
+  <circle cx="594" cy="530" r="30" fill="#fff"/>
+  <circle cx="654" cy="590" r="30" fill="#fff"/>
+  <!-- wireless arcs -->
+  <g fill="none" stroke="#1fa8e0" stroke-width="30" stroke-linecap="round">
+    <path d="M432 262a120 120 0 0 1 160 0"/>
+    <path d="M382 208a196 196 0 0 1 260 0" opacity=".55"/>
+  </g>
+</svg>

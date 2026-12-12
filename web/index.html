@@ -5,30 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Phone Pad">
-<meta name="theme-color" content="#121418">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Connect Anything">
+<meta name="theme-color" content="#eceef1">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Phone Pad</title>
+<title>Connect Anything</title>
+<link rel="stylesheet" href="theme.css">
 <style>
-  :root {
-    --bg: #121418;
-    --panel: #1b1e24;
-    --btn: #2a2e37;
-    --btn-hi: #3a404c;
-    --ink: #e9ecf2;
-    --muted: #8a92a3;
-    --left: #8b7cf6;   /* left-half accent */
-    --right: #f2a93b;  /* right-half accent */
-    --ok: #3ccf7a;
-    --warn: #f2b33d;
-    --bad: #f0564a;
-  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
-    margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--ink);
-    font: 600 15px/1.2 -apple-system, system-ui, sans-serif;
+    margin: 0; height: 100%; overflow: hidden; color: var(--ink);
+    background: linear-gradient(180deg, var(--bg-top), rgba(249, 250, 251, 0) 60%), var(--pinstripe), var(--bg);
+    font: 700 15px/1.2 var(--font);
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
     touch-action: none; overscroll-behavior: none;
   }
@@ -38,96 +27,205 @@
              max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
     display: grid; grid-template-columns: 1fr minmax(120px, 22vw) 1fr; gap: 8px;
   }
-  .side { display: grid; grid-template-rows: auto 1fr 1fr; gap: 6px; min-height: 0; }
+  .side { display: grid; grid-template-rows: auto 1fr 1fr; gap: 6px; min-height: 0; transition: opacity var(--t) var(--ease); }
   .shoulders { display: flex; gap: 8px; }
   .right .shoulders { flex-direction: row-reverse; }
   .shoulder {
-    flex: 1; height: 13vh; min-height: 40px; border-radius: 14px;
-    display: grid; place-items: center; background: var(--btn); font-size: 17px;
+    flex: 1; height: 13vh; height: 13dvh; min-height: 40px; border-radius: 16px;
+    display: grid; place-items: center; background: var(--btn-face); box-shadow: var(--btn-shadow);
+    font-size: 16px; font-weight: 800; color: #8c949e;
   }
-  .left .shoulder { border-top-left-radius: 32px; }
-  .right .shoulder { border-top-right-radius: 32px; }
-  .cell { display: grid; place-items: center; min-height: 0; position: relative; }
+  .left .shoulder { border-top-left-radius: 34px; }
+  .right .shoulder { border-top-right-radius: 34px; }
+  /* Each control is sized from its own slot (cq units), never from the screen, so it
+     can't outgrow the slot when Safari's toolbars or the notch take some space. */
+  .cell { display: grid; place-items: center; min-height: 0; min-width: 0; position: relative; container-type: size; }
 
-  /* Buttons */
-  [data-b] { transition: background .05s, transform .05s; }
-  [data-b].on { background: var(--btn-hi); transform: scale(.94); }
-  .left [data-b].on, .left .dpad .on { box-shadow: inset 0 0 0 2px var(--left); }
-  .right [data-b].on { box-shadow: inset 0 0 0 2px var(--right); }
+  /* Buttons: white plastic; pressing lights them blue instantly. */
+  [data-b] { transition: transform 110ms var(--bounce), box-shadow 110ms var(--ease), background 110ms linear, color 110ms linear; }
+  [data-b].on, .dpad .on {
+    transform: scale(0.93); transition-duration: 0ms;
+    background: var(--btn-press); box-shadow: var(--btn-press-shadow); color: var(--accent-ink);
+  }
 
-  .face { position: relative; width: min(36vh, 100%); aspect-ratio: 1; }
+  .face { position: relative; width: min(36vh, 94cqmin); aspect-ratio: 1; }
   .face > div {
     position: absolute; width: 36%; height: 36%; border-radius: 50%;
-    display: grid; place-items: center; background: var(--btn); font-size: 20px;
+    display: grid; place-items: center; background: var(--btn-face); box-shadow: var(--btn-shadow);
+    font-size: 22px; font-weight: 800; color: #8c949e;
   }
   .face .n { left: 32%; top: 0; }
   .face .s { left: 32%; bottom: 0; }
   .face .w { left: 0; top: 32%; }
   .face .e { right: 0; top: 32%; }
 
-  .dpad { position: relative; width: min(36vh, 100%); aspect-ratio: 1; }
+  .dpad { position: relative; width: min(36vh, 94cqmin); aspect-ratio: 1; }
   .dpad > div {
-    position: absolute; width: 34%; height: 34%; background: var(--btn); border-radius: 10px;
-    display: grid; place-items: center; color: var(--muted); font-size: 14px; pointer-events: none;
+    position: absolute; width: 34%; height: 34%; border-radius: 14px;
+    background: var(--btn-face); box-shadow: var(--btn-shadow);
+    display: grid; place-items: center; color: #a3aab3; font-size: 13px; pointer-events: none;
+    transition: transform 110ms var(--bounce), box-shadow 110ms var(--ease), background 110ms linear, color 110ms linear;
   }
   .dpad .n { left: 33%; top: 0; } .dpad .s { left: 33%; bottom: 0; }
   .dpad .w { left: 0; top: 33%; } .dpad .e { right: 0; top: 33%; }
-  .dpad .on { background: var(--btn-hi); color: var(--ink); }
 
   /* Sticks: the whole cell is the touch zone, the base is just the picture. */
   .stick-zone { width: 100%; height: 100%; display: grid; place-items: center; }
   .stick-base {
-    width: min(34vh, 92%); aspect-ratio: 1; border-radius: 50%; position: relative;
-    background: radial-gradient(circle, #1f232a 0 55%, #262a33 56% 100%);
-    box-shadow: inset 0 0 0 2px #303541; pointer-events: none;
+    width: min(34vh, 84cqmin); aspect-ratio: 1; border-radius: 50%; position: relative;
+    background: radial-gradient(circle at 50% 40%, #dfe3e8 0 52%, #eceff2 53% 100%);
+    box-shadow: inset 0 0 0 2px #d2d8df, inset 0 6px 14px rgba(50, 60, 75, 0.14), 0 2px 0 #fff;
+    pointer-events: none;
   }
   .knob {
     position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; border-radius: 50%;
-    background: #454b58; box-shadow: 0 3px 10px #0008; will-change: transform;
+    background: radial-gradient(circle at 50% 30%, #ffffff 0 35%, #e9edf1 75%);
+    box-shadow: inset 0 0 0 2px #cfd5dc, 0 3px 0 #c3cad2, 0 8px 16px rgba(50, 60, 75, 0.22);
+    will-change: transform; transition: background 120ms linear, box-shadow 120ms linear;
   }
-  .left .stick-zone.active .knob { background: var(--left); }
-  .right .stick-zone.active .knob { background: var(--right); }
-  .stick-zone.click .knob { outline: 3px solid var(--ink); }
-  .sclick {
-    position: absolute; bottom: 2px; width: 46px; height: 30px; border-radius: 15px;
-    background: var(--btn); display: grid; place-items: center; font-size: 12px; color: var(--muted);
+  .stick-zone.active .knob {
+    background: radial-gradient(circle at 50% 30%, #ffffff 0 20%, var(--accent-hi) 55%, var(--accent) 90%);
+    box-shadow: inset 0 0 0 2px var(--accent-ink), 0 3px 0 var(--accent-ink), 0 0 22px var(--accent-glow);
   }
-  .left .sclick { right: 0; } .right .sclick { left: 0; }
+  .stick-zone.click .knob { outline: 4px solid var(--accent); outline-offset: 3px; }
 
   /* Middle column */
-  .mid { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 0; }
-  .row { display: flex; gap: 10px; justify-content: center; width: 100%; }
+  .mid { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 0; padding-top: 4px; }
+  .row { display: flex; gap: 12px; justify-content: center; width: 100%; }
   .small {
-    width: 50px; height: 50px; border-radius: 50%; background: var(--btn);
-    display: grid; place-items: center; font-size: 22px;
+    width: 52px; height: 52px; border-radius: 50%; background: var(--btn-face); box-shadow: var(--btn-shadow);
+    display: grid; place-items: center; font-size: 22px; color: #8c949e;
   }
-  .small.sq { border-radius: 12px; font-size: 16px; }
-  .sl { display: none; width: 62px; height: 36px; border-radius: 10px; background: var(--btn);
-        place-items: center; font-size: 13px; }
+  .small.sq { border-radius: 16px; font-size: 15px; }
+  .small[data-b="HOME"] { color: var(--accent); }
+  .sl { display: none; width: 64px; height: 38px; border-radius: 19px; background: var(--btn-face); box-shadow: var(--btn-shadow);
+        place-items: center; font-size: 13px; color: #8c949e; }
   body.joycon .sl { display: grid; }
   body.joycon .unused { opacity: .25; }
 
-  #status { margin-top: auto; text-align: center; font-size: 12px; color: var(--muted); line-height: 1.5; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--bad); margin-right: 5px; }
-  .dot.ok { background: var(--ok); } .dot.warn { background: var(--warn); }
-  #gear { font-size: 12px; color: var(--muted); padding: 4px 10px; border-radius: 8px; background: var(--panel); }
+  #status {
+    margin-top: auto; display: inline-flex; align-items: center; gap: 7px; max-width: 100%;
+    padding: 7px 13px; border-radius: 999px; background: #fff;
+    box-shadow: inset 0 0 0 2px var(--line), 0 2px 0 #d3d9e0; font-size: 12px; font-weight: 750; color: var(--muted);
+  }
+  #stext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+  #lat { font: 600 11px var(--mono); color: var(--faint); white-space: nowrap; }
+  #lat:empty { display: none; }
+  #gear {
+    flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; cursor: pointer;
+    font-size: 13px; font-weight: 800; color: var(--accent-ink);
+    padding: 0 16px; border-radius: 999px; background: var(--btn-face); box-shadow: var(--btn-shadow);
+    transition: transform 110ms var(--bounce), box-shadow 110ms var(--ease), background 110ms linear;
+  }
+  #gear.down { transform: scale(0.93); background: var(--btn-press); box-shadow: var(--btn-press-shadow); transition-duration: 0ms; }
+  #gear svg { width: 15px; height: 15px; color: var(--accent); }
 
   /* Overlays */
   .overlay {
-    position: fixed; inset: 0; background: #000d; display: none; z-index: 10;
-    place-items: center; text-align: center; padding: 24px; font-size: 18px; line-height: 1.5;
+    position: fixed; inset: 0; display: grid; z-index: 10; place-items: center; text-align: center;
+    padding: 24px; font-size: 19px; font-weight: 800; line-height: 1.5; color: var(--ink);
+    background: rgba(236, 238, 241, 0.78);
+    -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+    opacity: 0; visibility: hidden; transition: opacity var(--t) var(--ease), visibility 0s var(--t);
   }
-  .overlay.show { display: grid; }
-  .overlay small { color: var(--muted); font-size: 14px; font-weight: 500; }
-  @media (orientation: portrait) { #rotate { display: grid; } }
-  #settings .card { background: var(--panel); border-radius: 16px; padding: 18px 22px; min-width: 280px; text-align: left; }
-  #settings label { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 10px 0; font-size: 15px; }
-  #settings button { width: 100%; margin-top: 10px; padding: 10px; border: 0; border-radius: 10px;
-                     background: var(--btn-hi); color: var(--ink); font: inherit; }
-  #install { position: fixed; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-             background: var(--panel); color: var(--muted); font-size: 12px; padding: 6px 12px; border-radius: 10px;
-             display: none; z-index: 5; }
-  #haptic { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+  .overlay.show { opacity: 1; visibility: visible; transition: opacity var(--t) var(--ease); }
+  .overlay small { color: var(--muted); font-size: 14px; font-weight: 600; }
+  @media (orientation: portrait) { #rotate { opacity: 1; visibility: visible; } }
+  #rotate svg { width: 60px; height: 60px; color: var(--accent); margin-bottom: 10px; animation: tilt 2.4s var(--ease) infinite; }
+  @keyframes tilt { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+
+  /* Settings sheet */
+  #settings { place-items: end center; padding: 0; }
+  #settings .card {
+    width: min(480px, 100vw); max-height: 92vh; overflow: auto; text-align: left;
+    padding: 10px 22px max(18px, env(safe-area-inset-bottom));
+    background: #fff; border-radius: 28px 28px 0 0;
+    box-shadow: inset 0 0 0 2px var(--line), 0 -14px 40px rgba(50, 60, 75, 0.18);
+    transform: translateY(100%); transition: transform 360ms var(--bounce);
+  }
+  #settings.show .card { transform: none; }
+  #settings .grab { width: 40px; height: 6px; border-radius: 3px; background: var(--surface-3); margin: 0 auto 10px; }
+  #settings h2 { margin: 0 0 4px; font-size: 19px; font-weight: 800; }
+  #settings label { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 0; font-size: 15.5px; font-weight: 750; border-bottom: 2px solid var(--surface-2); }
+  #settings label small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; margin-top: 2px; }
+  #settings .range { width: 150px; }
+  #deadVal { font: 600 12px var(--mono); color: var(--muted); min-width: 30px; text-align: right; }
+  #settings .foot { display: flex; gap: 10px; margin-top: 16px; }
+  #settings .foot > * {
+    flex: 1; display: grid; place-items: center; min-height: 48px; border-radius: 999px; border: 0;
+    font: 800 15px var(--font); text-decoration: none;
+  }
+  #dashLink { background: var(--btn-face); color: var(--ink); box-shadow: var(--btn-shadow); }
+  #close { color: #fff; background: linear-gradient(180deg, var(--accent-hi), var(--accent));
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4), inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 2px 0 var(--accent-ink), 0 6px 14px var(--accent-glow); }
+
+  #install {
+    position: fixed; left: 50%; top: max(10px, env(safe-area-inset-top)); z-index: 5;
+    display: none; align-items: center; gap: 10px; transform: translateX(-50%);
+    padding: 8px 8px 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--ink);
+    background: #fff; box-shadow: inset 0 0 0 2.5px var(--accent), 0 8px 22px rgba(31, 168, 224, 0.22);
+    animation: rise 360ms var(--bounce);
+  }
+  #install b { font-weight: 800; color: var(--accent-ink); }
+  #install button { border: 0; background: var(--surface-2); color: var(--muted); width: 28px; height: 28px; border-radius: 50%; font-size: 14px; font-weight: 800; }
+  @keyframes rise { from { transform: translate(-50%, -24px); opacity: 0; } }
+  /* ---------- One Joy-Con layout: one floating stick, big buttons ---------- */
+  #simple {
+    display: none; position: fixed; inset: 0; gap: 12px;
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+             max(10px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    grid-template-columns: minmax(0, 1fr) minmax(112px, 18vw) minmax(0, 1.05fr);
+  }
+  body.simple #pad { display: none; }
+  body.simple #simple { display: grid; }
+  .s-stick { position: relative; min-height: 0; container-type: size; }
+  .s-stick .stick-zone { position: absolute; inset: 0; display: block; }
+  /* The base rests in the middle of the zone and jumps under the thumb on touch. */
+  .s-stick .stick-base {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(64cqmin, 230px); transition: left 260ms var(--ease), top 260ms var(--ease);
+  }
+  .s-stick .stick-zone.active .stick-base { transition: none; }
+  .s-hint {
+    position: absolute; left: 0; right: 0; bottom: 6%; text-align: center; pointer-events: none;
+    font-size: 13px; font-weight: 700; color: var(--faint); transition: opacity var(--t) var(--ease);
+  }
+  .stick-zone.active .s-hint { opacity: 0; }
+  .s-mid { display: flex; flex-direction: column; align-items: center; gap: 10px; min-height: 0; }
+  .s-mid .grp { margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  .big-round {
+    width: 66px; height: 66px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--btn-face); box-shadow: var(--btn-shadow); font-size: 30px; color: #8c949e;
+  }
+  .big-round.home { color: var(--accent); font-size: 28px; }
+  .s-right { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; min-height: 0; }
+  .s-trig { display: flex; gap: 10px; }
+  .s-trig .shoulder { height: clamp(56px, 22dvh, 88px); font-size: 22px; }
+  .s-trig .shoulder.outer { border-top-right-radius: 40px; }
+  .face.big { width: min(96cqmin, 300px); }
+  #simple #status { border-radius: 16px; flex-wrap: wrap; justify-content: center; text-align: center; }
+  #simple #stext { white-space: normal; }
+  .face.big > div { font-size: clamp(24px, 10cqmin, 36px); }
+
+  /* Layout picker in Settings */
+  .layout-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 6px 0 12px; border-bottom: 2px solid var(--surface-2); }
+  .layout-pick button {
+    border: 0; cursor: pointer; padding: 10px 8px 9px; border-radius: 18px; text-align: center;
+    background: var(--btn-face); box-shadow: var(--btn-shadow); color: var(--ink);
+    font: 800 14px var(--font); display: grid; justify-items: center; gap: 4px;
+  }
+  .layout-pick button small { font-size: 11.5px; font-weight: 650; color: var(--muted); }
+  .layout-pick button svg { width: 54px; height: 26px; color: #9aa2ab; }
+  .layout-pick button[aria-checked="true"] { background: var(--btn-press); box-shadow: var(--btn-press-shadow); color: var(--accent-ink); }
+  .layout-pick button[aria-checked="true"] svg { color: var(--accent); }
+
+  /* iPhone haptics: an invisible label over each button, with its own switch
+     inside. The user's real tap on the label toggles the switch, and iOS
+     plays its switch haptic. */
+  .hx { position: absolute; inset: 0; border-radius: inherit; z-index: 1; display: block; }
+  .hx input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+  body.no-hx .hx { display: none; }
+  .dpad > .hx { pointer-events: auto; }
 </style>
 </head>
 <body>
@@ -140,7 +238,6 @@
     </div>
     <div class="cell">
       <div class="stick-zone" data-stick="ls"><div class="stick-base"><div class="knob"></div></div></div>
-      <div class="sclick" data-b="LS">L3</div>
     </div>
     <div class="cell">
       <div class="dpad" id="dpad">
@@ -163,8 +260,8 @@
       <div class="sl" id="sl">SL</div>
       <div class="sl" id="sr">SR</div>
     </div>
-    <div id="status"><span class="dot" id="dot"></span><span id="stext">Connecting…</span><br><span id="lat"></span></div>
-    <div id="gear">Settings</div>
+    <div id="status"><span class="dot" id="dot"></span><span id="stext">Connecting…</span><span id="lat"></span></div>
+    <div id="gear" role="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</div>
   </section>
 
   <!-- RIGHT HALF -->
@@ -183,23 +280,67 @@
     </div>
     <div class="cell">
       <div class="stick-zone" data-stick="rs"><div class="stick-base"><div class="knob"></div></div></div>
-      <div class="sclick" data-b="RS">R3</div>
     </div>
   </section>
 </div>
 
-<div class="overlay" id="rotate"><div>Turn your phone sideways<br><small>The controller works in landscape.</small></div></div>
+<!-- One Joy-Con layout: one stick, A B X Y, R / ZR, + and Home, all big. -->
+<div id="simple" aria-label="One Joy-Con controller">
+  <section class="s-stick">
+    <div class="stick-zone" data-stick="ls" data-float>
+      <div class="stick-base"><div class="knob"></div></div>
+      <span class="s-hint">Touch anywhere here to move</span>
+    </div>
+  </section>
+  <section class="s-mid" id="sMid">
+    <div class="grp">
+      <div class="big-round" id="sPlus" data-b="PLUS">+</div>
+      <div class="big-round home" id="sHome" data-b="HOME">⌂</div>
+    </div>
+  </section>
+  <section class="s-right">
+    <div class="s-trig">
+      <div class="shoulder" id="sR" data-b="R">R</div>
+      <div class="shoulder outer" id="sZR" data-b="ZR">ZR</div>
+    </div>
+    <div class="cell">
+      <div class="face big">
+        <div class="n" data-b="X">X</div>
+        <div class="w" data-b="Y">Y</div>
+        <div class="e" data-b="A">A</div>
+        <div class="s" data-b="B">B</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="overlay" id="rotate"><div>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg><br>
+  Turn your phone sideways<br><small>The controller works in landscape.</small></div></div>
 <div class="overlay" id="settings">
-  <div class="card">
-    <label>Haptic tap <input type="checkbox" id="optHaptic" checked></label>
-    <label>Stick dead zone <input type="range" id="optDead" min="0" max="30" value="8"></label>
-    <label>Swap A/B and X/Y <input type="checkbox" id="optSwap"></label>
-    <button id="close">Done</button>
+  <div class="card" role="dialog" aria-label="Settings">
+    <div class="grab"></div>
+    <h2>Settings</h2>
+    <div class="layout-pick" role="radiogroup" aria-label="Layout">
+      <button type="button" role="radio" data-layout="full">
+        <svg viewBox="0 0 54 26" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="1" width="52" height="24" rx="10"/><circle cx="12" cy="9" r="3"/><circle cx="42" cy="17" r="3"/><path d="M10 18h4M12 16v4"/><circle cx="42" cy="8" r="1.4" fill="currentColor"/><circle cx="38" cy="10" r="1.4" fill="currentColor"/></svg>
+        Full controller<small>Every button</small></button>
+      <button type="button" role="radio" data-layout="simple">
+        <svg viewBox="0 0 54 26" fill="none" stroke="currentColor" stroke-width="2"><rect x="1" y="1" width="52" height="24" rx="10"/><circle cx="14" cy="13" r="6"/><circle cx="40" cy="8" r="2.4" fill="currentColor"/><circle cx="40" cy="18" r="2.4" fill="currentColor"/><circle cx="35" cy="13" r="2.4" fill="currentColor"/><circle cx="45" cy="13" r="2.4" fill="currentColor"/></svg>
+        One Joy-Con<small>Bigger, simpler</small></button>
+    </div>
+    <label><span>Haptic tap<small id="hapticHint">Feel a tap on every press.</small></span>
+      <input type="checkbox" switch class="toggle" id="optHaptic" checked></label>
+    <label><span>Stick dead zone<small>Ignore tiny stick movements.</small></span>
+      <span style="display:flex;align-items:center;gap:10px"><input type="range" class="range" id="optDead" min="0" max="30" value="8"><span id="deadVal"></span></span></label>
+    <label><span>Swap A/B and X/Y<small>Xbox-style button positions.</small></span><input type="checkbox" switch class="toggle" id="optSwap"></label>
+    <div class="foot">
+      <a id="dashLink" href="/bridge" target="_blank">Bridge dashboard</a>
+      <button id="close">Done</button>
+    </div>
   </div>
 </div>
-<div id="install">For full screen: Share → Add to Home Screen</div>
-<!-- iOS 18+ plays a system haptic when a switch toggle's label is clicked. -->
-<label id="hapticLabel"><input type="checkbox" switch id="haptic"></label>
+<div id="install"><span>For full screen: <b>Share → Add to Home Screen</b></span><button id="installX" aria-label="Dismiss">✕</button></div>
 
 <script>
 (() => {
@@ -211,42 +352,118 @@
   optHaptic.checked = opts.haptic !== false;
   optDead.value = opts.dead ?? 8;
   optSwap.checked = !!opts.swap;
+  let layout = opts.layout === "simple" || new URLSearchParams(location.search).get("layout") === "simple" ? "simple" : "full";
+  let ctlType = "pro"; // controller type the bridge emulates (pro / left / right)
   const saveOpts = () => {
-    localStorage.setItem("padOpts", JSON.stringify({ haptic: optHaptic.checked, dead: +optDead.value, swap: optSwap.checked }));
+    localStorage.setItem("padOpts", JSON.stringify({ haptic: optHaptic.checked, dead: +optDead.value, swap: optSwap.checked, layout }));
     applySwap();
   };
   [optHaptic, optDead, optSwap].forEach(el => el.addEventListener("change", saveOpts));
+  const deadVal = document.getElementById("deadVal");
+  const showDead = () => (deadVal.textContent = optDead.value + "%");
+  optDead.addEventListener("input", showDead); showDead();
 
   // Swapped layout (Xbox-style positions): the button in the A spot sends B, etc.
   const face = { e: "A", s: "B", n: "X", w: "Y" };
   const faceSwap = { e: "B", s: "A", n: "Y", w: "X" };
+  // One Joy-Con layout on a Left Joy-Con: A B X Y become the D-pad buttons and
+  // R / ZR / + / Home become L / ZL / − / Capture (a left Joy-Con has no others).
+  const LEFT_FACE = { A: "DPAD_RIGHT", B: "DPAD_DOWN", X: "DPAD_UP", Y: "DPAD_LEFT" };
+  const SIMPLE_KEYS = [ // id, normal [send, label], on a Left Joy-Con [send, label]
+    ["sR", ["R", "R"], ["L", "L"]], ["sZR", ["ZR", "ZR"], ["ZL", "ZL"]],
+    ["sPlus", ["PLUS", "+"], ["MINUS", "−"]], ["sHome", ["HOME", "⌂"], ["CAPTURE", "●"]],
+  ];
+  const label = (el, text) => ((el.querySelector(".cap") || el).textContent = text);
   function applySwap() {
     const map = optSwap.checked ? faceSwap : face;
-    for (const pos in map) {
-      const el = document.querySelector(".face ." + pos);
-      el.dataset.b = map[pos]; el.textContent = map[pos];
+    const leftJC = ctlType === "left";
+    document.querySelectorAll(".face").forEach(f => {
+      const simple = !!f.closest("#simple");
+      for (const pos in map) {
+        const el = f.querySelector("." + pos);
+        el.dataset.b = simple && leftJC ? LEFT_FACE[map[pos]] : map[pos];
+        label(el, map[pos]);
+      }
+    });
+    for (const [id, normal, left] of SIMPLE_KEYS) {
+      const [b, text] = leftJC ? left : normal;
+      const el = document.getElementById(id);
+      el.dataset.b = b; label(el, text);
     }
+    document.querySelector("#simple .stick-zone").dataset.stick = ctlType === "right" ? "rs" : "ls";
   }
   applySwap();
 
   const settings = document.getElementById("settings");
-  document.getElementById("gear").addEventListener("click", () => settings.classList.add("show"));
+  // The pad cancels touchstart (no zoom/scroll), which on iPhone also cancels
+  // "click" for everything inside it. So Settings opens on pointerup instead.
+  const gear = document.getElementById("gear");
+  let gearPointer = null;
+  gear.addEventListener("pointerdown", e => { gearPointer = e.pointerId; gear.classList.add("down"); });
+  gear.addEventListener("pointerup", e => {
+    if (e.pointerId !== gearPointer) return;
+    gearPointer = null; gear.classList.remove("down");
+    settings.classList.add("show");
+  });
+  gear.addEventListener("pointercancel", () => { gearPointer = null; gear.classList.remove("down"); });
+  gear.addEventListener("pointerleave", () => { gearPointer = null; gear.classList.remove("down"); });
+  gear.tabIndex = 0;
+  gear.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); settings.classList.add("show"); }
+  });
   document.getElementById("close").addEventListener("click", () => settings.classList.remove("show"));
+  settings.addEventListener("click", e => { if (e.target === settings) settings.classList.remove("show"); });
 
   if (!navigator.standalone && !matchMedia("(display-mode: standalone)").matches &&
-      /iPhone|iPad/.test(navigator.userAgent)) {
+      /iPhone|iPad/.test(navigator.userAgent) && !localStorage.getItem("installTipSeen")) {
+    localStorage.setItem("installTipSeen", "1");
     const tip = document.getElementById("install");
-    tip.style.display = "block";
-    setTimeout(() => (tip.style.display = "none"), 8000);
+    tip.style.display = "flex";
+    const hide = () => (tip.style.display = "none");
+    document.getElementById("installX").addEventListener("click", hide);
+    setTimeout(hide, 10000);
   }
 
   // ---------- haptics ----------
-  const hapticLabel = document.getElementById("hapticLabel");
-  function buzz() {
-    if (!optHaptic.checked) return;
-    if (navigator.vibrate) navigator.vibrate(8); // Android
-    else hapticLabel.click();                    // iOS 18+
+  // Android: the Vibration API, on press.
+  // iPhone: Safari has no vibration API. Since iOS 26.5 the only haptic a web
+  // page can get is the system tick of an <input type=checkbox switch>, and
+  // only when the user's own tap lands on the switch or its label (a click
+  // from script is ignored). So every button carries an invisible label with
+  // its own switch; tapping the button taps the label. iOS sends that click
+  // when the finger lifts, so on iPhone the tick comes on release.
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+              (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const iosHaptics = IOS && "switch" in HTMLInputElement.prototype;
+  const androidHaptics = !IOS && typeof navigator.vibrate === "function";
+  function buzz(strong) {
+    if (optHaptic.checked && androidHaptics) navigator.vibrate(strong ? 20 : 12);
   }
+  if (iosHaptics) {
+    const targets = [...document.querySelectorAll("#pad [data-b], #pad .sl, #dpad, #simple [data-b]")];
+    for (const el of targets) {
+      if (el.id !== "dpad" && !el.querySelector(".cap")) {
+        const cap = document.createElement("span");
+        cap.className = "cap";
+        cap.append(...el.childNodes);
+        el.appendChild(cap);
+      }
+      if (getComputedStyle(el).position === "static") el.style.position = "relative";
+      const label = document.createElement("label");
+      label.className = "hx";
+      label.setAttribute("aria-hidden", "true");
+      const sw = document.createElement("input");
+      sw.type = "checkbox"; sw.setAttribute("switch", ""); sw.tabIndex = -1;
+      label.appendChild(sw);
+      el.appendChild(label);
+    }
+  }
+  const syncHaptics = () => document.body.classList.toggle("no-hx", !optHaptic.checked);
+  optHaptic.addEventListener("change", syncHaptics); syncHaptics();
+  const hint = document.getElementById("hapticHint");
+  if (IOS && !iosHaptics) hint.textContent = "Needs iOS 18 or newer.";
+  else if (iosHaptics) hint.textContent = "On iPhone you feel it as you lift your finger.";
+  else if (!androidHaptics) hint.textContent = "This browser can't vibrate.";
 
   // ---------- input state ----------
   const pointers = new Map(); // pointerId -> {stick:"ls"|"rs", zone} | {btns:[...]}
@@ -283,6 +500,8 @@
     const rad = r.width / 2;
     let dx = (x - (r.left + rad)) / rad, dy = (y - (r.top + rad)) / rad;
     const m = Math.hypot(dx, dy);
+    if (m >= 0.97 && !p.atRim) { p.atRim = true; buzz(); }
+    else if (m < 0.85) p.atRim = false;
     if (m > 1) { dx /= m; dy /= m; }
     const dead = optDead.value / 100;
     const mag = Math.min(1, m);
@@ -297,7 +516,19 @@
     sticks[p.stick] = [0, 0];
     p.zone.classList.remove("active");
     p.zone.querySelector(".knob").style.transform = "";
+    if (p.zone.hasAttribute("data-float")) { // glide back to the resting spot
+      const base = p.zone.querySelector(".stick-base");
+      base.style.left = base.style.top = "";
+    }
     dirty = true;
+  }
+
+  // Floating stick: the base jumps under the thumb, so a first touch reads as centered.
+  function placeBase(zone, x, y) {
+    const base = zone.querySelector(".stick-base");
+    const z = zone.getBoundingClientRect();
+    base.style.left = (x - z.left) + "px";
+    base.style.top = (y - z.top) + "px";
   }
 
   // Games read input once per frame, so a very quick tap could fall between
@@ -330,19 +561,22 @@
   }
 
   const pad = document.getElementById("pad");
-  pad.addEventListener("pointerdown", e => {
-    e.preventDefault();
+  const simpleEl = document.getElementById("simple");
+  const onDown = e => {
+    if (!e.target.closest(".hx")) e.preventDefault(); // let iOS turn a tap on a haptic label into a click
     const zone = e.target.closest(".stick-zone");
     if (zone) {
       const p = { stick: zone.dataset.stick, zone };
       zone.classList.add("active");
+      if (zone.hasAttribute("data-float")) placeBase(zone, e.clientX, e.clientY);
+      buzz();
       pointers.set(e.pointerId, p);
       setStick(p, e.clientX, e.clientY);
     } else {
       pointers.set(e.pointerId, { btns: buttonsAt(e.clientX, e.clientY) });
       recompute();
     }
-  });
+  };
   // Moves are tracked on the window so a finger can slide from one button to the next.
   window.addEventListener("pointermove", e => {
     const p = pointers.get(e.pointerId);
@@ -362,9 +596,17 @@
   };
   window.addEventListener("pointerup", end);
   window.addEventListener("pointercancel", end);
-  // iOS: stop long-press menus, double-tap zoom and pinch.
-  for (const t of ["touchstart", "touchmove", "gesturestart", "contextmenu", "dblclick"])
-    pad.addEventListener(t, e => e.preventDefault(), { passive: false });
+  // iOS: stop long-press menus and pinch. Double-tap zoom is already off via
+  // touch-action: none; a dblclick listener would make Safari hold every tap
+  // for ~300 ms waiting for a second one, which delays the iPhone haptic.
+  for (const root of [pad, simpleEl]) {
+    root.addEventListener("pointerdown", onDown);
+    root.addEventListener("touchstart", e => {
+      if (!(iosHaptics && optHaptic.checked && e.target.closest(".hx"))) e.preventDefault();
+    }, { passive: false });
+    for (const t of ["touchmove", "gesturestart", "contextmenu"])
+      root.addEventListener(t, e => e.preventDefault(), { passive: false });
+  }
 
   function releaseAll() {
     for (const p of pointers.values()) if (p.stick) releaseStick(p);
@@ -375,10 +617,30 @@
   document.addEventListener("visibilitychange", () => { if (document.hidden) releaseAll(); });
   window.addEventListener("blur", releaseAll);
 
+  // ---------- layout: Full controller / One Joy-Con ----------
+  // The status pill and Settings button move to whichever layout is showing.
+  const padMid = document.querySelector("#pad .mid"), sMid = document.getElementById("sMid");
+  const statusEl = document.getElementById("status");
+  const layoutBtns = [...document.querySelectorAll(".layout-pick button")];
+  function setLayout(name, save) {
+    if (pointers.size) releaseAll(); // nothing stays held across the switch
+    layout = name;
+    const simple = name === "simple";
+    document.body.classList.toggle("simple", simple);
+    (simple ? sMid : padMid).append(statusEl, gear);
+    layoutBtns.forEach(b => b.setAttribute("aria-checked", String(b.dataset.layout === name)));
+    if (save) saveOpts();
+  }
+  layoutBtns.forEach(b => b.addEventListener("click", () => setLayout(b.dataset.layout, true)));
+  setLayout(layout, false);
+
   // ---------- SL / SR for single Joy-Con mode ----------
   function setMode(type) {
-    const joy = type === "left" || type === "right";
+    ctlType = type === "left" || type === "right" ? type : "pro";
+    applySwap();
+    const joy = ctlType !== "pro";
     document.body.classList.toggle("joycon", joy);
+    document.querySelectorAll(".side").forEach(el => el.classList.remove("unused"));
     if (!joy) return;
     const prefix = type === "left" ? "JCL_" : "JCR_";
     document.getElementById("sl").dataset.b = prefix + "SL";
@@ -389,13 +651,15 @@
 
   // ---------- network ----------
   const dot = document.getElementById("dot"), stext = document.getElementById("stext"), lat = document.getElementById("lat");
-  let ws = null, lastSent = 0, retry = 500, mode = null, kicked = false;
+  let ws = null, lastSent = 0, retry = 500, mode = null, kicked = false, latency = null;
   const STATUS = {
     connected: ["ok", "Switch connected"],
     "dry-run": ["ok", "Bridge test mode"],
     connecting: ["warn", "Pairing… open Change Grip/Order"],
     reconnecting: ["warn", "Reconnecting to Switch…"],
     initializing: ["warn", "Bridge starting…"],
+    searching: ["warn", "Looking for the board…"],
+    "board-unplugged": ["warn", "Plug the board into the Switch"],
     crashed: ["bad", "Bridge controller crashed"],
   };
 
@@ -407,7 +671,7 @@
     ws.onmessage = ev => {
       const m = JSON.parse(ev.data);
       if (m.kicked) { kicked = true; stext.textContent = "Another phone took over"; dot.className = "dot"; return; }
-      if (m.pong) { lat.textContent = Math.round(performance.now() - m.pong) + " ms"; return; }
+      if (m.pong) { latency = Math.round(performance.now() - m.pong); lat.textContent = latency + " ms"; return; }
       if (m.status) {
         const [cls, txt] = STATUS[m.status] || ["warn", m.status];
         dot.className = "dot " + cls; stext.textContent = txt;
@@ -435,7 +699,7 @@
   // Send changes at up to ~120 Hz; otherwise a 100 ms keep-alive so the
   // bridge knows the phone is still holding whatever is held.
   setInterval(() => { if (dirty || performance.now() - lastSent > 100) send(); }, 8);
-  setInterval(() => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ ping: performance.now() })); }, 2000);
+  setInterval(() => { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ ping: performance.now(), lat: latency })); }, 2000);
   connect();
 })();
 </script>

@@ -3,20 +3,33 @@
 Switch Phone Pad bridge.
 
 Serves the phone controller page and relays touches from the phone (over
-WebSocket, on your Wi-Fi) to a Nintendo Switch. The Bluetooth part is done by
-NUXBT (or the older NXBT), which makes this machine's Bluetooth adapter look
-like a Pro Controller or Joy-Con to the Switch.
+WebSocket, on your Wi-Fi) to a Nintendo Switch, through one of two backends:
 
-    sudo python3 server.py                  # Pro Controller (recommended)
-    sudo python3 server.py --type left      # single left Joy-Con
-    python3 server.py --dry-run             # no Switch: just log input (any OS)
+  macbt   macOS: the Mac's own Bluetooth poses as a Pro Controller
+          (experimental; macbt.py). No extra hardware, no root.
+  nuxbt   Linux: this machine's Bluetooth poses as a Pro Controller or
+          Joy-Con, via NUXBT (BlueZ, needs root).
+  board   Any OS: a Raspberry Pi Pico W plugged into the Switch dock acts as a
+          wired controller and gets input over Wi-Fi. See firmware/.
+
+    python3 server.py                       # auto: macbt on macOS, nuxbt on Linux, else board
+    python3 server.py --backend board       # force the board
+    sudo python3 server.py --type left      # nuxbt: single left Joy-Con
+    python3 server.py --dry-run             # no Switch: just log input
+
+The phone controller is served at /, the bridge dashboard at /bridge.
 """
 import argparse
 import asyncio
+import atexit
+import collections
 import json
 import logging
 import os
+import signal
 import socket
+import struct
+import sys
 import threading
 import time
 
@@ -24,7 +37,11 @@ from aiohttp import WSMsgType, web
 
 log = logging.getLogger("bridge")
 
-WEB_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "web"))
+HERE = os.path.dirname(os.path.abspath(__file__))
+WEB_DIR = os.path.abspath(os.path.join(HERE, "..", "web"))
+# Choices made in the dashboard (controller type) survive restarts and reboots.
+SETTINGS_FILE = os.path.join(HERE, "settings.json")
+TYPES = ("pro", "left", "right")
 
 BUTTONS = (
     "A", "B", "X", "Y", "L", "R", "ZL", "ZR", "PLUS", "MINUS", "HOME", "CAPTURE",
@@ -79,6 +96,114 @@ class DryRunBackend:
 
     def close(self):
         pass
+
+
+class BoardBackend:
+    """A Pico W running firmware/circuitpython, plugged into the Switch's USB
+    (the dock, or a USB-C adapter). The Switch sees a wired controller; this
+    machine sends it the input over Wi-Fi as small UDP packets.
+
+    Packet to the board (12 bytes):  b"OMC1", seq u8, buttons u16 LE, hat u8,
+                                     lx, ly, rx, ry (u8, 128 = centre, y down)
+    Reply from the board (6 bytes):  b"OMCS", usb_connected u8, version u8
+    """
+
+    kind = "board"
+    always_send = True  # packets double as the heartbeat the board answers
+    PORT = 47810
+    # Bit order of the wired controller's report (HORI-style Switch pad).
+    BITS = {"Y": 0, "B": 1, "A": 2, "X": 3, "L": 4, "R": 5, "ZL": 6, "ZR": 7,
+            "MINUS": 8, "PLUS": 9, "HOME": 12, "CAPTURE": 13}
+    # Hat: 0 = up, clockwise to 7 = up-left, 8 = centred.
+    HAT = {(0, -1): 0, (1, -1): 1, (1, 0): 2, (1, 1): 3, (0, 1): 4, (-1, 1): 5, (-1, 0): 6, (-1, -1): 7}
+
+    def __init__(self, host):
+        self.ctype = "pro"  # a wired controller is always a full pad
+        self.host = host
+        self.addr = None
+        self.last_reply = 0.0
+        self.usb = False
+        self.seq = 0
+        self._warned = False
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.setblocking(False)
+        self._stop = threading.Event()
+        threading.Thread(target=self._resolve_loop, daemon=True).start()
+        log.info("Looking for the board at %s", host)
+
+    def _resolve_loop(self):
+        # Name lookups (board.local) can block for seconds: keep them off the send loop.
+        while not self._stop.is_set():
+            if time.monotonic() - self.last_reply > 2:
+                try:
+                    ip = socket.gethostbyname(self.host)
+                    if (ip, self.PORT) != self.addr:
+                        self.addr = (ip, self.PORT)
+                        log.info("Board address: %s", ip)
+                except OSError:
+                    pass
+            self._stop.wait(3)
+
+    def status(self):
+        if time.monotonic() - self.last_reply > 2:
+            return "searching"
+        return "connected" if self.usb else "board-unplugged"
+
+    def apply(self, state):
+        buttons = 0
+        for b in state["b"]:
+            if b in self.BITS:
+                buttons |= 1 << self.BITS[b]
+        if state["ls"][2]:
+            buttons |= 1 << 10
+        if state["rs"][2]:
+            buttons |= 1 << 11
+        dx = ("DPAD_RIGHT" in state["b"]) - ("DPAD_LEFT" in state["b"])
+        dy = ("DPAD_DOWN" in state["b"]) - ("DPAD_UP" in state["b"])
+        hat = self.HAT.get((dx, dy), 8)
+
+        def axis(v, invert=False):
+            v = -v if invert else v
+            return max(0, min(255, 128 + round(v * 127 / 100)))
+
+        lx, ly = axis(state["ls"][0]), axis(state["ls"][1], invert=True)
+        rx, ry = axis(state["rs"][0]), axis(state["rs"][1], invert=True)
+        self.seq = (self.seq + 1) & 0xFF
+        if self.addr:
+            try:
+                self.sock.sendto(struct.pack("<4sBHB4B", b"OMC1", self.seq, buttons, hat, lx, ly, rx, ry), self.addr)
+            except OSError:
+                pass
+        self._read_replies()
+
+    def _read_replies(self):
+        while True:
+            try:
+                data, _ = self.sock.recvfrom(64)
+            except (BlockingIOError, OSError):
+                return
+            if len(data) >= 5 and data[:4] == b"OMCS":
+                if time.monotonic() - self.last_reply > 2 or bool(data[4]) != self.usb:
+                    log.info("Board %s", "connected to the Switch" if data[4] else "found, not plugged into a Switch")
+                self.usb = bool(data[4])
+                self.last_reply = time.monotonic()
+
+    def close(self):
+        self._stop.set()
+        self.sock.close()
+
+
+def auto_backend():
+    if sys.platform == "darwin":
+        return "macbt"
+    return "nuxbt" if nuxbt_available() else "board"
+
+
+def nuxbt_available():
+    if not sys.platform.startswith("linux"):
+        return False
+    import importlib.util
+    return any(importlib.util.find_spec(m) for m in ("nuxbt", "nxbt"))
 
 
 class NuxbtBackend:
@@ -180,6 +305,10 @@ class Relay:
         with self.lock:
             self.state = neutral_state()
 
+    def snapshot(self):
+        with self.lock:
+            return {"b": list(self.state["b"]), "ls": list(self.state["ls"]), "rs": list(self.state["rs"])}
+
     def _run(self):
         period = 1.0 / self.hz
         stale = False
@@ -193,7 +322,7 @@ class Relay:
             if stale:
                 log.warning("Phone went quiet; released all inputs")
                 stale = False
-            if self.backend.status() in ("connected", "dry-run"):
+            if getattr(self.backend, "always_send", False) or self.backend.status() in ("connected", "dry-run"):
                 try:
                     self.backend.apply(state)
                 except Exception as e:  # keep the loop alive
@@ -216,7 +345,9 @@ async def ws_handler(request):
     if old is not None and not old.closed:
         await old.send_json({"kicked": True})
         await old.close()
-    log.info("Phone connected from %s", request.remote)
+    app["phone"] = {"addr": request.remote, "since": time.time(), "latency": None,
+                    "device": device_name(request.headers.get("User-Agent", ""))}
+    log.info("%s connected from %s", app["phone"]["device"], request.remote)
 
     async def push_status():
         while not ws.closed:
@@ -234,6 +365,8 @@ async def ws_handler(request):
                 continue
             if "ping" in data:
                 await ws.send_json({"pong": data["ping"]})
+                if app["conn"]["ws"] is ws and isinstance(data.get("lat"), (int, float)):
+                    app["phone"]["latency"] = round(data["lat"])
                 continue
             if app["conn"]["ws"] is ws:
                 app["relay"].update(sanitize(data))
@@ -241,14 +374,157 @@ async def ws_handler(request):
         pusher.cancel()
         if app["conn"]["ws"] is ws:
             app["conn"]["ws"] = None
+            app["phone"] = None
             app["relay"].release()
         log.info("Phone disconnected")
     return ws
 
 
-async def index(request):
-    return web.FileResponse(os.path.join(WEB_DIR, "index.html"),
-                            headers={"Cache-Control": "no-cache"})
+def device_name(ua):
+    for key, name in (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android phone")):
+        if key in ua:
+            return name
+    return "Phone"
+
+
+# ---------------------------------------------------------------- dashboard
+
+class LogBuffer(logging.Handler):
+    """Keeps the last lines of the log for the dashboard's Details panel."""
+
+    def __init__(self, size=200):
+        super().__init__()
+        self.lines = collections.deque(maxlen=size)
+        self.seq = 0
+        self._lock = threading.Lock()
+
+    def emit(self, record):
+        try:
+            msg = record.getMessage()
+        except Exception:
+            msg = str(record.msg)
+        with self._lock:
+            self.seq += 1
+            self.lines.append([self.seq, record.created, record.levelname, msg])
+
+    def since(self, seq):
+        with self._lock:
+            return [l for l in self.lines if l[0] > seq], self.seq
+
+
+def status_info(app):
+    phone = app["phone"]
+    return {"status": app["backend"].status(), "type": app["backend"].ctype,
+            "phone": dict(phone, connected=True) if phone else {"connected": False}}
+
+
+async def dash_handler(request):
+    """Live feed for the bridge dashboard. Any number of dashboards can watch;
+    they never take the phone's place."""
+    app = request.app
+    ws = web.WebSocketResponse(heartbeat=10)
+    await ws.prepare(request)
+
+    async def reader():
+        async for msg in ws:
+            if msg.type != WSMsgType.TEXT:
+                continue
+            try:
+                data = json.loads(msg.data)
+            except ValueError:
+                continue
+            cmd = data.get("cmd")
+            if cmd == "type" and data.get("value") in TYPES:
+                if data["value"] != app["backend"].ctype:
+                    schedule_restart(app, ctype=data["value"], reason="Switching controller type")
+            elif cmd == "pair":
+                schedule_restart(app, pair=True, reason="Pairing with a new Switch")
+            elif cmd == "restart":
+                schedule_restart(app, reason="Restarting the bridge")
+
+    task = asyncio.create_task(reader())
+    try:
+        await ws.send_json({"hello": app["info"]})
+        seq, last_input, last_status, told = 0, None, 0.0, False
+        while not ws.closed:
+            lines, seq = app["logs"].since(seq)
+            if lines:
+                await ws.send_json({"log": lines})
+            state = app["relay"].snapshot()
+            if state != last_input:
+                last_input = state
+                await ws.send_json({"input": state})
+            now = time.monotonic()
+            if now - last_status >= 1:
+                last_status = now
+                await ws.send_json(status_info(app))
+            if app["restarting"] and not told:
+                told = True
+                await ws.send_json({"restarting": app["restarting"]})
+            await asyncio.sleep(1 / 30)
+    except (ConnectionResetError, RuntimeError):
+        pass
+    finally:
+        task.cancel()
+    return ws
+
+
+def schedule_restart(app, ctype=None, pair=False, reason="Restarting"):
+    """Restart in place (same PID, same sudo/systemd context) with new options.
+
+    Re-running the process is cleaner than rebuilding NUXBT's controller
+    manager inside a live process. The phone and dashboards reconnect by
+    themselves.
+    """
+    if app["restarting"]:
+        return
+    app["restarting"] = reason
+    args = app["args"]
+    ctype = ctype or app["backend"].ctype
+    if ctype != app["backend"].ctype:
+        save_settings({"type": ctype})
+    argv = [sys.executable, os.path.abspath(__file__), "--port", str(args.port), "--type", ctype,
+            "--backend", args.backend, "--board", args.board]
+    if args.dry_run:
+        argv.append("--dry-run")
+    if pair:
+        argv.append("--pair")
+    log.info("%s…", reason)
+
+    def do_exec():
+        try:
+            app["relay"].stop()
+            app["backend"].close()
+        finally:
+            atexit._run_exitfuncs()  # lets NUXBT stop its helper processes
+            logging.shutdown()
+            os.execv(sys.executable, argv)
+
+    asyncio.get_running_loop().call_later(0.4, do_exec)
+
+
+def load_settings():
+    try:
+        with open(SETTINGS_FILE) as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_settings(data):
+    try:
+        merged = dict(load_settings(), **data)
+        with open(SETTINGS_FILE, "w") as f:
+            json.dump(merged, f, indent=2)
+    except OSError as e:
+        log.warning("Could not save settings: %s", e)
+
+
+def page(name):
+    async def handler(request):
+        return web.FileResponse(os.path.join(WEB_DIR, name), headers={"Cache-Control": "no-cache"})
+    return handler
 
 
 def lan_ip():
@@ -262,8 +538,23 @@ def lan_ip():
         s.close()
 
 
-def print_link(url):
-    print("\n  Open this on your iPhone (same Wi-Fi):\n\n    " + url + "\n")
+def qr_matrix(url):
+    """QR code as rows of 0/1, drawn by the dashboard. None without qrcode."""
+    try:
+        import qrcode
+    except ImportError:
+        return None
+    qr = qrcode.QRCode(border=0, error_correction=qrcode.constants.ERROR_CORRECT_M)
+    qr.add_data(url)
+    qr.make(fit=True)
+    return [[1 if c else 0 for c in row] for row in qr.get_matrix()]
+
+
+def print_link(url, dash_url):
+    bold, dim, off = ("\033[1m", "\033[2m", "\033[0m") if sys.stdout.isatty() else ("", "", "")
+    print(f"\n  {bold}Phone Pad bridge{off}\n")
+    print(f"  Phone controller   {bold}{url}{off}   {dim}(open on your iPhone, same Wi-Fi){off}")
+    print(f"  Bridge dashboard   {bold}{dash_url}{off}\n")
     try:
         import qrcode  # optional: pip install qrcode
         qr = qrcode.QRCode(border=1)
@@ -271,28 +562,87 @@ def print_link(url):
         qr.print_ascii(invert=True)
     except ImportError:
         print("  (pip install qrcode to show a scannable QR code here)\n")
+    print(f"  {dim}Press Ctrl+C to stop.{off}\n")
+
+
+def exit_with_parent():
+    """Started by the Mac app: stop if the app goes away (crash, force quit)."""
+    parent = os.environ.get("CONNECT_ANYTHING_PARENT")
+    if not parent:
+        return
+
+    def watch():
+        while True:
+            time.sleep(1)
+            if os.getppid() != int(parent):
+                log.info("The app closed; stopping the bridge")
+                os.kill(os.getpid(), signal.SIGTERM)
+                return
+    threading.Thread(target=watch, daemon=True).start()
 
 
 def main():
     p = argparse.ArgumentParser(description="Use your iPhone as a Switch controller.")
-    p.add_argument("--type", choices=("pro", "left", "right"), default="pro",
-                   help="controller to emulate (default: pro, works in every game)")
+    p.add_argument("--type", choices=TYPES, default=None,
+                   help="controller to emulate (default: last one chosen in the dashboard, "
+                        "else pro, which works in every game)")
     p.add_argument("--port", type=int, default=8080)
     p.add_argument("--dry-run", action="store_true",
                    help="no Switch/Bluetooth; log input instead (to test the phone page)")
     p.add_argument("--pair", action="store_true",
-                   help="ignore saved Switches and pair from scratch")
+                   help="nuxbt: ignore saved Switches and pair from scratch")
+    p.add_argument("--backend", choices=("auto", "macbt", "nuxbt", "board"), default="auto",
+                   help="macbt: this Mac's Bluetooth (experimental); nuxbt: this machine's "
+                        "Bluetooth (Linux); board: a Pico W in the Switch dock (any OS). "
+                        "auto: macbt on macOS, nuxbt on Linux if installed, else board")
+    p.add_argument("--board", default="onemorecontroller.local",
+                   help="the board's address (default: onemorecontroller.local)")
     args = p.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+    exit_with_parent()
+    logs = LogBuffer()
+    logging.getLogger().addHandler(logs)
 
-    backend = DryRunBackend(args.type) if args.dry_run else NuxbtBackend(args.type, not args.pair)
+    saved = load_settings().get("type")
+    args.type = args.type or (saved if saved in TYPES else "pro")
+
+    url = f"http://{lan_ip()}:{args.port}"
+    print_link(url, url + "/bridge")
+
+    if args.backend == "auto":
+        args.backend = auto_backend()
+    if args.dry_run:
+        backend = DryRunBackend(args.type)
+    elif args.backend == "board":
+        backend = BoardBackend(args.board)
+    elif args.backend == "macbt":
+        import macbt
+        if not macbt.available():
+            sys.exit("The Mac Bluetooth backend needs PyObjC: pip install pyobjc-framework-IOBluetooth")
+        if args.type != "pro":
+            log.info("The Mac backend emulates a Pro Controller only; ignoring --type %s", args.type)
+            args.type = "pro"
+        backend = macbt.MacBluetoothBackend(
+            "pro", switch_address=load_settings().get("macSwitch"), pairing=args.pair,
+            on_paired=lambda addr: save_settings({"macSwitch": addr}))
+    else:
+        backend = NuxbtBackend(args.type, not args.pair)
     app = web.Application()
+    app["args"] = args
     app["backend"] = backend
     app["relay"] = Relay(backend)
     app["conn"] = {"ws": None}
-    app.router.add_get("/", index)
+    app["phone"] = None
+    app["logs"] = logs
+    app["restarting"] = None
+    app["info"] = {"url": url, "host": socket.gethostname().split(".")[0],
+                   "dryRun": args.dry_run, "qr": qr_matrix(url),
+                   "backend": backend.kind, "board": args.board}
+    app.router.add_get("/", page("index.html"))
+    app.router.add_get("/bridge", page("bridge.html"))
     app.router.add_get("/ws", ws_handler)
+    app.router.add_get("/ws/dash", dash_handler)
     app.router.add_static("/", WEB_DIR)
 
     async def cleanup(app):
@@ -300,7 +650,6 @@ def main():
         backend.close()
     app.on_cleanup.append(cleanup)
 
-    print_link(f"http://{lan_ip()}:{args.port}")
     web.run_app(app, host="0.0.0.0", port=args.port, print=None, access_log=None)
 
 

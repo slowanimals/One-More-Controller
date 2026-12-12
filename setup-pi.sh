@@ -61,6 +61,23 @@ if ! sudo .venv/bin/nuxbt check 2>/dev/null | grep -qi "disabled"; then
   sudo .venv/bin/nuxbt toggle || echo "   (could not toggle automatically; run: sudo .venv/bin/nuxbt toggle)"
 fi
 
+# Desktop shortcut (Raspberry Pi OS desktop and other Linux desktops): start
+# Phone Pad with a double-click. Opens a terminal for the sudo password.
+if [[ -d /usr/share/applications && $EUID -ne 0 ]]; then
+  mkdir -p "$HOME/.local/share/applications"
+  cat > "$HOME/.local/share/applications/phone-pad.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Phone Pad
+Comment=Use your iPhone as a Nintendo Switch controller
+Exec=$DIR/start.sh
+Icon=$DIR/web/icon-512.png
+Terminal=true
+Categories=Game;
+EOF
+  echo "==> Added 'Phone Pad' to the desktop menu (Games)"
+fi
+
 if [[ "${1:-}" == "--service" ]]; then
   echo "==> Installing systemd service 'phone-pad'"
   sudo tee /etc/systemd/system/phone-pad.service >/dev/null <<EOF
@@ -84,4 +101,8 @@ EOF
 fi
 
 echo
-echo "Done. Start it with:  sudo $DIR/.venv/bin/python $DIR/bridge/server.py"
+if [[ "${1:-}" == "--service" ]]; then
+  echo "Done. Phone Pad starts at every boot. Dashboard: http://$(hostname -I | awk '{print $1}'):8080/bridge"
+else
+  echo "Done. Start it with:  $DIR/start.sh"
+fi
