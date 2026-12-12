@@ -84,8 +84,12 @@ reconnects by itself and the choice is remembered.
 3. Turn the phone sideways. The dot in the middle turns green when the Switch
    is connected.
 
-**Settings** (middle of the screen): haptic taps (iOS 18+), stick dead zone, and
-swapping A/B and X/Y.
+**Settings** (middle of the screen): the layout, haptic taps, stick dead zone,
+and swapping A/B and X/Y.
+
+**Two layouts.** *Full controller* has every button. *One Joy-Con* is bigger
+and simpler: one stick that appears wherever your thumb lands, A B X Y, R and
+ZR, + and Home. Pick it in Settings.
 
 ## Options
 
