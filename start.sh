@@ -65,7 +65,7 @@ open_when_ready() {
 
 if [[ "$(uname)" == Darwin ]]; then
   # macOS: only Python packages are needed (no Bluetooth setup, no sudo).
-  if ! .venv/bin/python -c 'import aiohttp, qrcode, IOBluetooth' 2>/dev/null; then
+  if ! .venv/bin/python -c 'import aiohttp, qrcode, IOBluetooth, GameController' 2>/dev/null; then
     say "First run: setting up Python packages (about a minute)"
     python3 -m venv .venv
     .venv/bin/pip install -q --upgrade pip

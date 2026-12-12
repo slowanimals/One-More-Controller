@@ -197,6 +197,30 @@
     transition: transform 320ms var(--bounce);
   }
   .hint { color: var(--muted); font-size: 13px; margin-top: 10px; font-weight: 550; }
+  .seg.two { grid-template-columns: repeat(2, 1fr); }
+  .seg.two .thumb { width: calc((100% - 14px) / 2); }
+  .seg.two button { flex-direction: row; justify-content: center; padding: 9px 6px; }
+
+  /* ---------- game controllers ---------- */
+  .pads[hidden] { display: none; }
+  .pad-list { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; }
+  .pad-list:empty { display: none; }
+  .pad-list li {
+    display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center;
+    padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--line);
+    font-size: 14.5px; font-weight: 700; transition: box-shadow 90ms linear;
+  }
+  .pad-list li.active { box-shadow: inset 0 0 0 2.5px var(--accent); }
+  .pad-list .ico {
+    width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--btn-face); box-shadow: inset 0 0 0 2px var(--line); color: var(--accent-ink);
+  }
+  .pad-list .ico svg { width: 22px; height: 15px; }
+  .pad-list small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+  .pad-list .tag { font-size: 12px; font-weight: 750; color: var(--muted); }
+  .pad-list li.active .tag { color: var(--accent-ink); }
+  .pair-how { margin: 0 0 14px; padding-left: 18px; color: var(--muted); font-size: 13.5px; font-weight: 600; line-height: 1.5; }
+  .pair-how b { color: var(--ink); }
   .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
   .confirm { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t) var(--ease), margin var(--t) var(--ease); }
   .confirm > div { overflow: hidden; padding: 0 2px; visibility: hidden; transition: visibility 0s var(--t); }
@@ -374,6 +398,25 @@
             Copy
           </button>
         </div>
+      </section>
+      <section class="card pads" aria-labelledby="padsH" id="padsCard" hidden>
+        <header>
+          <h2 id="padsH">Game controllers</h2>
+          <span class="chip" id="padsChip"><span class="dot" id="padsDot"></span><span id="padsText">None yet</span></span>
+        </header>
+        <ul class="pad-list" id="padList" aria-live="polite"></ul>
+        <ol class="pair-how" id="pairHow">
+          <li>Open <b>System Settings → Bluetooth</b> on this Mac.</li>
+          <li><b>PS5 / PS4:</b> hold <b>Create</b> (Share) and the <b>PS</b> button until the light flashes.
+            <b>Xbox:</b> hold the small <b>pair</b> button on top until the logo flashes fast.</li>
+          <li>Click <b>Connect</b> next to it. It plays as the same controller as your phone.</li>
+        </ol>
+        <div class="seg two" role="radiogroup" aria-label="Button layout" id="padSeg">
+          <span class="thumb" id="padThumb"></span>
+          <button type="button" role="radio" data-layout="position" aria-checked="true">Match positions</button>
+          <button type="button" role="radio" data-layout="letter" aria-checked="false">Match letters</button>
+        </div>
+        <p class="hint" id="padHint"></p>
       </section>
         <section class="card" aria-labelledby="ctlH">
           <header><h2 id="ctlH">Controller</h2><span class="sub" id="ctlNote"></span></header>
@@ -680,6 +723,50 @@
     }
   }
 
+  // ---------- game controllers ----------
+  const PAD_ICON = '<svg viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3h14a7 7 0 0 1 6.6 9.3l-1 3A3.2 3.2 0 0 1 22 15l-2-3h-10l-2 3a3.2 3.2 0 0 1-5.6.3l-1-3A7 7 0 0 1 8 3z"/></svg>';
+  const LAYOUT_HINT = {
+    position: "The bottom button is Switch B, as on a Switch Pro Controller (✕ or Xbox A = B, ○ or Xbox B = A).",
+    letter: "Buttons follow the letters on an Xbox controller (Xbox A = Switch A), wherever they sit.",
+  };
+  const padBtns = [...document.querySelectorAll("#padSeg button")];
+  let padLayout = null, padsKey = "";
+  function setPads(p) {
+    const card = $("padsCard");
+    if (!p || !p.supported) { card.hidden = true; return; }
+    card.hidden = false;
+    const list = p.list || [];
+    const key = JSON.stringify(list);
+    if (key !== padsKey) {
+      padsKey = key;
+      $("padList").replaceChildren(...list.map(d => {
+        const li = document.createElement("li");
+        li.className = d.active ? "active" : "";
+        const ico = document.createElement("span"); ico.className = "ico"; ico.innerHTML = PAD_ICON;
+        const txt = document.createElement("span"); txt.textContent = d.name;
+        const sm = document.createElement("small"); sm.textContent = d.kind; txt.append(sm);
+        const tag = document.createElement("span"); tag.className = "tag"; tag.textContent = d.active ? "In use" : "Ready";
+        li.append(ico, txt, tag);
+        return li;
+      }));
+    }
+    const n = list.length;
+    $("padsChip").classList.toggle("ok", n > 0); $("padsDot").className = n ? "dot ok" : "dot";
+    $("padsText").textContent = n ? `${n} connected` : "None yet";
+    $("pairHow").hidden = n > 0;
+    if (p.layout !== padLayout) {
+      padLayout = p.layout;
+      const i = Math.max(0, padBtns.findIndex(b => b.dataset.layout === padLayout));
+      padBtns.forEach((b, j) => b.setAttribute("aria-checked", String(i === j)));
+      $("padThumb").style.transform = `translateX(calc(${i * 100}% + ${i * 4}px))`;
+    }
+    $("padHint").textContent = p.note || LAYOUT_HINT[padLayout] || "";
+  }
+  padBtns.forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.layout !== padLayout && ws && ws.readyState === 1)
+      ws.send(JSON.stringify({ cmd: "padLayout", value: b.dataset.layout }));
+  }));
+
   // ---------- log ----------
   const linesEl = $("lines");
   let logN = 0;
@@ -748,6 +835,7 @@
         setType(m.type);
         setPhone(m.phone);
       }
+      if (m.pads) setPads(m.pads);
     };
     ws.onclose = () => {
       $("linkDot").className = "dot bad";

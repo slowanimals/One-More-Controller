@@ -35,6 +35,8 @@ import time
 
 from aiohttp import WSMsgType, web
 
+import gamepads
+
 log = logging.getLogger("bridge")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -279,7 +281,11 @@ class NuxbtBackend:
 
 
 class Relay:
-    """Holds the latest phone state and feeds it to the backend at a steady rate.
+    """Holds the latest input and feeds it to the backend at a steady rate.
+
+    Every input (the phone, each game controller) is its own source with its
+    own state. The backend gets them merged: any source's buttons count, and
+    each stick comes from whichever source pushes it furthest.
 
     NUXBT wants packets at roughly the controller's own rate (~120 Hz for a
     Pro Controller, ~60 Hz for a Joy-Con), so a thread pushes the current
@@ -288,22 +294,23 @@ class Relay:
 
     def __init__(self, backend):
         self.backend = backend
+        self.sources = {}  # name -> [state, time of last message]
         self.state = neutral_state()
-        self.last_msg = 0.0
         self.lock = threading.Lock()
         self.hz = 120 if backend.ctype == "pro" else 60
         self._stop = threading.Event()
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
-    def update(self, state):
+    def update(self, state, source="phone"):
         with self.lock:
-            self.state = state
-            self.last_msg = time.monotonic()
+            self.sources[source] = [state, time.monotonic()]
+            self.state = merge(s for s, _ in self.sources.values())
 
-    def release(self):
+    def release(self, source="phone"):
         with self.lock:
-            self.state = neutral_state()
+            self.sources.pop(source, None)
+            self.state = merge(s for s, _ in self.sources.values())
 
     def snapshot(self):
         with self.lock:
@@ -311,17 +318,20 @@ class Relay:
 
     def _run(self):
         period = 1.0 / self.hz
-        stale = False
         while not self._stop.is_set():
             t0 = time.monotonic()
+            stale = []
             with self.lock:
-                if self.state != neutral_state() and t0 - self.last_msg > STALE_AFTER:
-                    self.state = neutral_state()
-                    stale = True
+                for name, entry in self.sources.items():
+                    if entry[0] != neutral_state() and t0 - entry[1] > STALE_AFTER:
+                        entry[0] = neutral_state()
+                        stale.append(name)
+                if stale:
+                    self.state = merge(s for s, _ in self.sources.values())
                 state = self.state
-            if stale:
-                log.warning("Phone went quiet; released all inputs")
-                stale = False
+            for name in stale:
+                who = "Phone" if name == "phone" else "Game controller " + name[3:]
+                log.warning("%s went quiet; released its inputs", who)
             if getattr(self.backend, "always_send", False) or self.backend.status() in ("connected", "dry-run"):
                 try:
                     self.backend.apply(state)
@@ -332,6 +342,22 @@ class Relay:
     def stop(self):
         self._stop.set()
         self.thread.join(timeout=1)
+
+
+def merge(states):
+    """Several sources' states as one: buttons from any, sticks from the furthest."""
+    states = list(states)
+    if not states:
+        return neutral_state()
+    if len(states) == 1:
+        s = states[0]
+        return {"b": list(s["b"]), "ls": list(s["ls"]), "rs": list(s["rs"])}
+    pressed = set().union(*(s["b"] for s in states))
+    out = {"b": [b for b in BUTTONS if b in pressed]}
+    for k in ("ls", "rs"):
+        x, y, _ = max((s[k] for s in states), key=lambda v: v[0] * v[0] + v[1] * v[1])
+        out[k] = [x, y, 1 if any(s[k][2] for s in states) else 0]
+    return out
 
 
 async def ws_handler(request):
@@ -415,7 +441,15 @@ class LogBuffer(logging.Handler):
 def status_info(app):
     phone = app["phone"]
     return {"status": app["backend"].status(), "type": app["backend"].ctype,
-            "phone": dict(phone, connected=True) if phone else {"connected": False}}
+            "phone": dict(phone, connected=True) if phone else {"connected": False},
+            "pads": pads_info(app)}
+
+
+def pads_info(app):
+    pads = app["pads"]
+    if pads is None:
+        return {"supported": False, "why": app["padsWhy"]}
+    return {"supported": True, "list": pads.info(), "layout": pads.layout, "note": pads.note}
 
 
 async def dash_handler(request):
@@ -441,11 +475,15 @@ async def dash_handler(request):
                 schedule_restart(app, pair=True, reason="Pairing with a new Switch")
             elif cmd == "restart":
                 schedule_restart(app, reason="Restarting the bridge")
+            elif cmd == "padLayout" and app["pads"] and data.get("value") in gamepads.LAYOUTS:
+                app["pads"].set_layout(data["value"])
+                save_settings({"padLayout": data["value"]})
+                await ws.send_json(status_info(app))
 
     task = asyncio.create_task(reader())
     try:
         await ws.send_json({"hello": app["info"]})
-        seq, last_input, last_status, told = 0, None, 0.0, False
+        seq, last_input, last_status, last_pads, told = 0, None, 0.0, None, False
         while not ws.closed:
             lines, seq = app["logs"].since(seq)
             if lines:
@@ -454,6 +492,10 @@ async def dash_handler(request):
             if state != last_input:
                 last_input = state
                 await ws.send_json({"input": state})
+            pads = pads_info(app)
+            if pads != last_pads:
+                last_pads = pads
+                await ws.send_json({"pads": pads})
             now = time.monotonic()
             if now - last_status >= 1:
                 last_status = now
@@ -494,6 +536,8 @@ def schedule_restart(app, ctype=None, pair=False, reason="Restarting"):
     def do_exec():
         try:
             app["relay"].stop()
+            if app["pads"]:
+                app["pads"].close()
             app["backend"].close()
         finally:
             atexit._run_exitfuncs()  # lets NUXBT stop its helper processes
@@ -632,6 +676,13 @@ def main():
     app["args"] = args
     app["backend"] = backend
     app["relay"] = Relay(backend)
+    app["padsWhy"] = gamepads.supported()
+    app["pads"] = None
+    if app["padsWhy"] is None:
+        app["pads"] = gamepads.Gamepads(app["relay"], layout=load_settings().get("padLayout", "position"))
+        app["pads"].start()
+    else:
+        log.info("Game controllers off: %s", app["padsWhy"])
     app["conn"] = {"ws": None}
     app["phone"] = None
     app["logs"] = logs
@@ -646,6 +697,8 @@ def main():
     app.router.add_static("/", WEB_DIR)
 
     async def cleanup(app):
+        if app["pads"]:
+            app["pads"].close()
         app["relay"].stop()
         backend.close()
     app.on_cleanup.append(cleanup)

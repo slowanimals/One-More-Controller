@@ -121,6 +121,30 @@ and swapping A/B and X/Y.
 and simpler: one stick that appears wherever your thumb lands, A B X Y, R and
 ZR, + and Home. Pick it in Settings.
 
+## PS5 and Xbox controllers (Mac)
+
+A DualSense (PS5), DualShock 4 (PS4) or Xbox controller paired with the Mac
+plays the Switch too, through the same connection as the phone. Pair it in
+**System Settings → Bluetooth**:
+
+- **PS5 / PS4:** hold **Create** (Share) and the **PS** button until the light flashes.
+- **Xbox:** hold the small **pair** button on top until the logo flashes fast.
+
+It shows up under **Game controllers** on the dashboard. Every connected
+controller and the phone drive the same Switch controller at once (one Switch
+player). By default the buttons match by position, as on a Switch Pro
+Controller: the bottom button (✕ / Xbox A) is Switch B. Choose *Match
+letters* on the dashboard to make Xbox A Switch A instead.
+
+| PS / Xbox | Switch |
+|---|---|
+| L1 L2 R1 R2 / LB LT RB RT | L ZL R ZR |
+| Options / Menu, Create / View | +, − |
+| PS / Xbox button | Home |
+| Touchpad click / Share (Xbox Series) | Capture |
+
+How it works and what's still to test: [docs/gamepad-plan.md](docs/gamepad-plan.md).
+
 ## Options
 
 Most people never need these: the dashboard covers them. `./start.sh` passes
@@ -141,6 +165,7 @@ any of these options through to the bridge.
 
 - **Safety:** if the phone drops off Wi-Fi or you leave the app, every button
   and stick is released within half a second, so nothing gets stuck held down.
+- **Game controllers** are released the moment they disconnect or turn off.
 - **One phone at a time.** If a second phone opens the link, it takes over.
 - **Latency** is shown under the status dot (phone ↔ bridge round trip).
   Expect it to be playable for most games, though less precise than a real
@@ -158,6 +183,7 @@ any of these options through to the bridge.
 
 - `start.sh`: one command to install (first time) and start everything
 - `app/`: the macOS app (`main.m`, a native window around the dashboard), its icon, and `build.sh`
+- `bridge/gamepads.py`: PS5/Xbox controllers on the Mac (Apple's GameController framework)
 - `bridge/macbt.py`: the Mac Bluetooth backend; `bridge/switchproto/`: the controller protocol (from NUXBT, MIT)
 - `firmware/circuitpython/`: the optional board's firmware (copy onto a Pico W)
 - `web/index.html`: the phone controller (one file, no build step)
