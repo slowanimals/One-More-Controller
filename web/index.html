@@ -110,7 +110,7 @@
   body.joycon .unused { opacity: .25; }
 
   #status {
-    margin-top: auto; display: inline-flex; align-items: center; gap: 7px; max-width: 100%;
+    margin-top: 4px; display: inline-flex; align-items: center; gap: 7px; max-width: 100%;
     padding: 7px 13px; border-radius: 999px; background: #fff;
     box-shadow: inset 0 0 0 2px var(--line), 0 2px 0 #d3d9e0; font-size: 12px; font-weight: 750; color: var(--muted);
   }
@@ -118,7 +118,7 @@
   #lat { font: 600 11px var(--mono); color: var(--faint); white-space: nowrap; }
   #lat:empty { display: none; }
   #gear {
-    display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 750; color: var(--muted);
+    flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 750; color: var(--muted);
     padding: 7px 14px; border-radius: 999px; background: var(--btn-face); box-shadow: var(--btn-shadow);
   }
   #gear svg { width: 14px; height: 14px; color: var(--accent); }
@@ -168,7 +168,7 @@
     box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.4), inset 0 3px 0 rgba(255, 255, 255, 0.35), 0 2px 0 var(--accent-ink), 0 6px 14px var(--accent-glow); }
 
   #install {
-    position: fixed; left: 50%; bottom: max(10px, env(safe-area-inset-bottom)); z-index: 5;
+    position: fixed; left: 50%; top: max(10px, env(safe-area-inset-top)); z-index: 5;
     display: none; align-items: center; gap: 10px; transform: translateX(-50%);
     padding: 8px 8px 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; color: var(--ink);
     background: #fff; box-shadow: inset 0 0 0 2.5px var(--accent), 0 8px 22px rgba(31, 168, 224, 0.22);
@@ -176,7 +176,7 @@
   }
   #install b { font-weight: 800; color: var(--accent-ink); }
   #install button { border: 0; background: var(--surface-2); color: var(--muted); width: 28px; height: 28px; border-radius: 50%; font-size: 14px; font-weight: 800; }
-  @keyframes rise { from { transform: translate(-50%, 24px); opacity: 0; } }
+  @keyframes rise { from { transform: translate(-50%, -24px); opacity: 0; } }
   #haptic { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
 </style>
 </head>
@@ -201,6 +201,7 @@
 
   <!-- MIDDLE -->
   <section class="mid">
+    <div id="gear" role="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</div>
     <div class="row">
       <div class="small" data-b="MINUS">−</div>
       <div class="small" data-b="PLUS">+</div>
@@ -214,7 +215,6 @@
       <div class="sl" id="sr">SR</div>
     </div>
     <div id="status"><span class="dot" id="dot"></span><span id="stext">Connecting…</span><span id="lat"></span></div>
-    <div id="gear" role="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</div>
   </section>
 
   <!-- RIGHT HALF -->
@@ -297,7 +297,8 @@
   settings.addEventListener("click", e => { if (e.target === settings) settings.classList.remove("show"); });
 
   if (!navigator.standalone && !matchMedia("(display-mode: standalone)").matches &&
-      /iPhone|iPad/.test(navigator.userAgent)) {
+      /iPhone|iPad/.test(navigator.userAgent) && !localStorage.getItem("installTipSeen")) {
+    localStorage.setItem("installTipSeen", "1");
     const tip = document.getElementById("install");
     tip.style.display = "flex";
     const hide = () => (tip.style.display = "none");
