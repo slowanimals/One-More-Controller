@@ -152,20 +152,27 @@
 
   /* ---------- live preview ---------- */
   .live svg { width: 100%; height: auto; display: block; max-height: 300px; }
-  .pad-rim { fill: #cfd6dd; stroke: #cfd6dd; stroke-width: 5; }
-  .pad-body { fill: url(#bodyGloss); }
-  .k { fill: url(#keyGloss); stroke: #cdd4dc; stroke-width: 1.5; transition: fill 90ms linear, stroke 90ms linear; }
+  .jc { stroke-width: 2.5; }
+  .jc-l { fill: url(#jcL); stroke: #8fcfea; }
+  .jc-r { fill: url(#jcR); stroke: #f2a597; }
+  .jc-shine { fill: url(#jcShine); pointer-events: none; }
+  .rail { fill: #c3cad2; }
+  .k { fill: url(#keyGloss); stroke: #c4ccd5; stroke-width: 1.5; transition: fill 90ms linear, stroke 90ms linear; }
+  .k.sh { stroke: #bcc4cd; }
+  .k.sl { fill: #e9edf1; stroke: #b5bec8; stroke-width: 1; }
   .k.on { fill: var(--accent); stroke: var(--accent-ink); }
-  .lbl { fill: #8c949e; font: 800 9px var(--font); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .lbl { fill: #7f8892; font: 800 9px var(--font); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
   .lbl.big { font-size: 11px; }
   .k.on + .lbl { fill: #fff; }
-  .well { fill: #e4e8ec; stroke: #d3d9e0; stroke-width: 1.5; }
-  .knob { fill: url(#keyGloss); stroke: #c6cdd5; stroke-width: 1.5; transition: fill 90ms linear, stroke 90ms linear; }
+  .cap-dot, .home-ring { fill: none; stroke: #9aa3ad; stroke-width: 1.6; pointer-events: none; }
+  .k.on + .cap-dot, .k.on + .home-ring { stroke: #fff; }
+  .well { fill: rgba(40, 60, 80, 0.09); stroke: rgba(40, 60, 80, 0.12); stroke-width: 1.5; }
+  .knob { fill: url(#keyGloss); stroke: #bfc7d0; stroke-width: 1.5; transition: fill 90ms linear, stroke 90ms linear; }
   .knob.on { fill: var(--accent); stroke: var(--accent-ink); }
   .knob-ring { fill: none; stroke: var(--accent-ink); stroke-width: 3; opacity: 0; transition: opacity 90ms linear; }
   .knob-ring.on { opacity: 1; }
-  .half { transition: opacity var(--t) var(--ease); }
-  .half.unused { opacity: 0.25; }
+  .half { transition: opacity var(--t) var(--ease), filter var(--t) var(--ease); }
+  .half.unused { opacity: 0.3; filter: grayscale(0.7); }
   .readout { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font: 600 12.5px var(--mono); color: var(--muted); }
   .readout b { color: var(--ink); font-weight: 700; }
 
@@ -406,52 +413,59 @@
       <div class="col">
         <section class="card live" aria-labelledby="liveH">
           <header><h2 id="liveH">Live input</h2><span class="sub" id="pressed">Nothing pressed</span></header>
-          <svg viewBox="0 0 400 240" aria-label="Controller preview: shows the buttons pressed on the phone">
-            <g class="half" data-half="left">
-              <rect class="k l" data-k="ZL" x="68" y="2" width="84" height="18" rx="9"/><text class="lbl" x="110" y="11">ZL</text>
-              <rect class="k l" data-k="L" x="76" y="20" width="76" height="20" rx="8"/><text class="lbl" x="114" y="29">L</text>
-            </g>
-            <g class="half" data-half="right">
-              <rect class="k r" data-k="ZR" x="248" y="2" width="84" height="18" rx="9"/><text class="lbl" x="290" y="11">ZR</text>
-              <rect class="k r" data-k="R" x="248" y="20" width="76" height="20" rx="8"/><text class="lbl" x="286" y="29">R</text>
-            </g>
+          <svg viewBox="0 0 400 280" aria-label="Controller preview: two Joy-Cons that light up with the buttons pressed on the phone">
             <defs>
-              <linearGradient id="bodyGloss" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#f7f8fa"/><stop offset="1" stop-color="#e9edf1"/>
+              <linearGradient id="jcL" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#e6f7fd"/><stop offset="1" stop-color="#a9def4"/>
+              </linearGradient>
+              <linearGradient id="jcR" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#ffece8"/><stop offset="1" stop-color="#ffbcb1"/>
+              </linearGradient>
+              <linearGradient id="jcShine" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
               </linearGradient>
               <linearGradient id="keyGloss" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e8ecf0"/>
               </linearGradient>
+              <filter id="jcShadow" x="-20%" y="-10%" width="140%" height="130%">
+                <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#2b3440" flood-opacity=".16"/>
+              </filter>
             </defs>
-            <g class="pad-rim">
-              <rect x="48" y="36" width="304" height="124" rx="62"/>
-              <ellipse cx="112" cy="152" rx="72" ry="80"/>
-              <ellipse cx="288" cy="152" rx="72" ry="80"/>
-            </g>
-            <g class="pad-body">
-              <rect x="48" y="36" width="304" height="124" rx="62"/>
-              <ellipse cx="112" cy="152" rx="72" ry="80"/>
-              <ellipse cx="288" cy="152" rx="72" ry="80"/>
-            </g>
+
             <g class="half" data-half="left">
-              <circle class="well" cx="112" cy="94" r="29"/>
-              <g id="lsKnob"><circle class="knob l" cx="112" cy="94" r="17"/><circle class="knob-ring" data-k="LS" cx="112" cy="94" r="17"/></g>
-              <circle class="k l" data-k="DPAD_UP" cx="166" cy="130" r="10"/><text class="lbl" x="166" y="130">▲</text>
-              <circle class="k l" data-k="DPAD_DOWN" cx="166" cy="170" r="10"/><text class="lbl" x="166" y="170">▼</text>
-              <circle class="k l" data-k="DPAD_LEFT" cx="146" cy="150" r="10"/><text class="lbl" x="146" y="150">◀</text>
-              <circle class="k l" data-k="DPAD_RIGHT" cx="186" cy="150" r="10"/><text class="lbl" x="186" y="150">▶</text>
-              <circle class="k l" data-k="MINUS" cx="172" cy="66" r="8"/><text class="lbl big" x="172" y="66">−</text>
-              <rect class="k l" data-k="CAPTURE" x="166" y="90" width="13" height="13" rx="3"/>
+              <rect class="k sh" data-k="ZL" x="102" y="14" width="80" height="30" rx="11"/><text class="lbl" x="150" y="23">ZL</text>
+              <path class="k sh" data-k="L" d="M74,108 A74 74 0 0 1 130,32 H180 Q186,32 186,38 V44 H130 A56 56 0 0 0 74,100 Z"/><text class="lbl" x="150" y="38">L</text>
+              <path class="jc jc-l" d="M186,54 V254 Q186,264 176,264 H130 A56 56 0 0 1 74,208 V100 A56 56 0 0 1 130,44 H176 Q186,44 186,54 Z" filter="url(#jcShadow)"/>
+              <path class="jc-shine" d="M186,54 V120 H74 V100 A56 56 0 0 1 130,44 H176 Q186,44 186,54 Z"/>
+              <rect class="rail" x="186" y="58" width="6" height="192" rx="3"/>
+              <rect class="k sl" data-k="JCL_SL" x="187" y="92" width="7" height="30" rx="3.5"/>
+              <rect class="k sl" data-k="JCL_SR" x="187" y="184" width="7" height="30" rx="3.5"/>
+              <circle class="k" data-k="MINUS" cx="166" cy="66" r="7"/><text class="lbl big" x="166" y="66">−</text>
+              <circle class="well" cx="130" cy="112" r="27"/>
+              <g id="lsKnob"><circle class="knob" cx="130" cy="112" r="17"/><circle class="knob-ring" data-k="LS" cx="130" cy="112" r="17"/></g>
+              <circle class="k" data-k="DPAD_UP" cx="130" cy="160" r="11"/><text class="lbl" x="130" y="160">▲</text>
+              <circle class="k" data-k="DPAD_DOWN" cx="130" cy="204" r="11"/><text class="lbl" x="130" y="204">▼</text>
+              <circle class="k" data-k="DPAD_LEFT" cx="108" cy="182" r="11"/><text class="lbl" x="108" y="182">◀</text>
+              <circle class="k" data-k="DPAD_RIGHT" cx="152" cy="182" r="11"/><text class="lbl" x="152" y="182">▶</text>
+              <rect class="k" data-k="CAPTURE" x="150" y="226" width="14" height="14" rx="3.5"/><circle class="cap-dot" cx="157" cy="233" r="3.5"/>
             </g>
+
             <g class="half" data-half="right">
-              <circle class="k r" data-k="X" cx="288" cy="70" r="12"/><text class="lbl big" x="288" y="70">X</text>
-              <circle class="k r" data-k="B" cx="288" cy="116" r="12"/><text class="lbl big" x="288" y="116">B</text>
-              <circle class="k r" data-k="Y" cx="265" cy="93" r="12"/><text class="lbl big" x="265" y="93">Y</text>
-              <circle class="k r" data-k="A" cx="311" cy="93" r="12"/><text class="lbl big" x="311" y="93">A</text>
-              <circle class="well" cx="234" cy="150" r="29"/>
-              <g id="rsKnob"><circle class="knob r" cx="234" cy="150" r="17"/><circle class="knob-ring" data-k="RS" cx="234" cy="150" r="17"/></g>
-              <circle class="k r" data-k="PLUS" cx="228" cy="66" r="8"/><text class="lbl big" x="228" y="66">+</text>
-              <circle class="k r" data-k="HOME" cx="228" cy="96" r="8"/><text class="lbl" x="228" y="96">⌂</text>
+              <rect class="k sh" data-k="ZR" x="218" y="14" width="80" height="30" rx="11"/><text class="lbl" x="250" y="23">ZR</text>
+              <path class="k sh" data-k="R" d="M326,108 A74 74 0 0 0 270,32 H220 Q214,32 214,38 V44 H270 A56 56 0 0 1 326,100 Z"/><text class="lbl" x="250" y="38">R</text>
+              <path class="jc jc-r" d="M214,54 V254 Q214,264 224,264 H270 A56 56 0 0 0 326,208 V100 A56 56 0 0 0 270,44 H224 Q214,44 214,54 Z" filter="url(#jcShadow)"/>
+              <path class="jc-shine" d="M214,54 V120 H326 V100 A56 56 0 0 0 270,44 H224 Q214,44 214,54 Z"/>
+              <rect class="rail" x="208" y="58" width="6" height="192" rx="3"/>
+              <rect class="k sl" data-k="JCR_SR" x="206" y="92" width="7" height="30" rx="3.5"/>
+              <rect class="k sl" data-k="JCR_SL" x="206" y="184" width="7" height="30" rx="3.5"/>
+              <circle class="k" data-k="PLUS" cx="234" cy="66" r="7"/><text class="lbl big" x="234" y="66">+</text>
+              <circle class="k" data-k="X" cx="270" cy="88" r="12"/><text class="lbl big" x="270" y="88">X</text>
+              <circle class="k" data-k="B" cx="270" cy="136" r="12"/><text class="lbl big" x="270" y="136">B</text>
+              <circle class="k" data-k="Y" cx="246" cy="112" r="12"/><text class="lbl big" x="246" y="112">Y</text>
+              <circle class="k" data-k="A" cx="294" cy="112" r="12"/><text class="lbl big" x="294" y="112">A</text>
+              <circle class="well" cx="270" cy="182" r="27"/>
+              <g id="rsKnob"><circle class="knob" cx="270" cy="182" r="17"/><circle class="knob-ring" data-k="RS" cx="270" cy="182" r="17"/></g>
+              <circle class="k" data-k="HOME" cx="244" cy="233" r="9"/><circle class="home-ring" cx="244" cy="233" r="5"/>
             </g>
           </svg>
           <div class="readout"><span>L stick <b id="lsv">0, 0</b></span><span>R stick <b id="rsv">0, 0</b></span></div>
@@ -504,7 +518,7 @@
     initializing: { tone: "warn", busy: true, eyebrow: "Getting ready", title: "Starting up",
       body: "Turning on Bluetooth and getting the controller ready. This takes a few seconds." },
     connecting: { tone: "warn", busy: true, eyebrow: "Pairing", title: "Waiting for your Switch",
-      body: "Phone Pad is ready to pair. Leave the Switch on the pairing screen until this turns green.", steps: true },
+      body: "Ready to pair. Leave the Switch on the pairing screen until this turns green.", steps: true },
     reconnecting: { tone: "warn", busy: true, eyebrow: "Reconnecting", title: "Looking for your Switch",
       body: "Phone Pad will reconnect to the Switch it paired with before. Just make sure the Switch is on and awake: no pairing screen needed.",
       actions: [["Pair with a new Switch instead", "pair"]] },
