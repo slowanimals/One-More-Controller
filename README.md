@@ -1,4 +1,4 @@
-# Phone Pad: use your iPhone as a Nintendo Switch controller
+# One More Controller: use your iPhone and any other controller on the Nintendo Switch!
 
 Open a link on your iPhone, add it to your Home Screen, and the phone becomes a
 full controller: two sticks, D-pad, ABXY, L/R/ZL/ZR, +/−, Home and Capture,
