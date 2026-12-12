@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Start Phone Pad: one command, nothing to remember.
 #
-#   ./start.sh                  start the bridge and open the dashboard; the Mac or
-#                               Linux machine's own Bluetooth poses as a controller
+#   ./start.sh                  start the bridge and open the dashboard (on a Mac, as
+#                               the Connect Anything app); its Bluetooth is the controller
+#   ./start.sh --browser        Mac: dashboard in the browser instead of the app
 #   ./start.sh --backend board  use the Pico W board instead (firmware/; no sudo)
 #   ./start.sh --dry-run        test mode anywhere (no Switch, no sudo)
 #   ./start.sh --service        start automatically at every boot (Linux)
@@ -20,6 +21,7 @@ ARGS=("$@")
 PORT=8080
 DRY=0
 BOARD=0
+BROWSER=0
 for ((i = 0; i < ${#ARGS[@]}; i++)); do
   case "${ARGS[i]}" in
     --port) PORT="${ARGS[i + 1]:-8080}" ;;
@@ -27,10 +29,16 @@ for ((i = 0; i < ${#ARGS[@]}; i++)); do
     --dry-run) DRY=1 ;;
     --backend) [[ "${ARGS[i + 1]:-}" == board ]] && BOARD=1 ;;
     --backend=board) BOARD=1 ;;
+    --browser) BROWSER=1 ;;
     --service) exec ./setup-pi.sh --service ;;
-    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
   esac
 done
+# --browser is for this script only, not the bridge.
+if [[ $BROWSER -eq 1 ]]; then
+  KEEP=(); for a in "${ARGS[@]}"; do [[ "$a" == --browser ]] || KEEP+=("$a"); done
+  ARGS=("${KEEP[@]+"${KEEP[@]}"}")
+fi
 DASH="http://localhost:$PORT/bridge"
 
 # Open the dashboard in a browser, as the desktop user (never as root).
@@ -62,6 +70,20 @@ if [[ "$(uname)" == Darwin ]]; then
     python3 -m venv .venv
     .venv/bin/pip install -q --upgrade pip
     .venv/bin/pip install -q -r bridge/requirements.txt
+  fi
+  # The app: a native window that runs the bridge itself (app/build.sh).
+  APP="$HOME/Applications/Connect Anything.app"
+  APP_BIN="$APP/Contents/MacOS/ConnectAnything"
+  if [[ $BROWSER -eq 0 ]] && xcrun --find clang >/dev/null 2>&1; then
+    if [[ ! -x "$APP_BIN" || app/main.m -nt "$APP_BIN" || app/build.sh -nt "$APP_BIN" ]] ||
+       [[ "$(/usr/libexec/PlistBuddy -c 'Print :RepoPath' "$APP/Contents/Info.plist" 2>/dev/null)" != "$DIR" ]]; then
+      say "Building the Connect Anything app (once)"
+      app/build.sh >/dev/null || BROWSER=1
+    fi
+    if [[ $BROWSER -eq 0 ]]; then
+      say "Opening Connect Anything ${dim}(it runs the bridge; quit the app to stop it)${off}"
+      exec open "$APP" --args "${ARGS[@]+"${ARGS[@]}"}"
+    fi
   fi
   if [[ $DRY -eq 1 ]]; then say "Starting in test mode. Opening ${bold}$DASH${off}"
   else say "Starting. This Mac's Bluetooth will act as the controller. Opening ${bold}$DASH${off}"; fi

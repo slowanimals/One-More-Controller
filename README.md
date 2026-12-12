@@ -43,7 +43,14 @@ The iPhone and the bridge must be on the same Wi-Fi.
 ## Start it
 
 **A. On a Mac:** run `./start.sh`. The first run installs the Python packages
-(no password). Then, to pair:
+(no password) and builds **Connect Anything.app** into `~/Applications`. From
+then on, open it like any app (Spotlight, Launchpad, or keep it in the Dock): it
+runs the bridge and shows the dashboard in its own window, and quitting the app
+stops the bridge. The app runs this project folder, so if you move the folder,
+run `./start.sh` again to update it. (`./start.sh --browser` uses the browser
+instead; the bridge's output goes to `~/Library/Logs/Connect Anything.log`.)
+
+The first time, macOS asks to let Connect Anything use Bluetooth: allow it. Then, to pair:
 
 1. Keep **System Settings → Bluetooth** open on the Mac (the bridge opens it). The
    Mac can only be found while it's open.
@@ -150,6 +157,7 @@ any of these options through to the bridge.
 ## Files
 
 - `start.sh`: one command to install (first time) and start everything
+- `app/`: the macOS app (`main.m`, a native window around the dashboard), its icon, and `build.sh`
 - `bridge/macbt.py`: the Mac Bluetooth backend; `bridge/switchproto/`: the controller protocol (from NUXBT, MIT)
 - `firmware/circuitpython/`: the optional board's firmware (copy onto a Pico W)
 - `web/index.html`: the phone controller (one file, no build step)

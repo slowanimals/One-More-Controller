@@ -26,6 +26,7 @@ import collections
 import json
 import logging
 import os
+import signal
 import socket
 import struct
 import sys
@@ -564,6 +565,22 @@ def print_link(url, dash_url):
     print(f"  {dim}Press Ctrl+C to stop.{off}\n")
 
 
+def exit_with_parent():
+    """Started by the Mac app: stop if the app goes away (crash, force quit)."""
+    parent = os.environ.get("CONNECT_ANYTHING_PARENT")
+    if not parent:
+        return
+
+    def watch():
+        while True:
+            time.sleep(1)
+            if os.getppid() != int(parent):
+                log.info("The app closed; stopping the bridge")
+                os.kill(os.getpid(), signal.SIGTERM)
+                return
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def main():
     p = argparse.ArgumentParser(description="Use your iPhone as a Switch controller.")
     p.add_argument("--type", choices=TYPES, default=None,
@@ -583,6 +600,7 @@ def main():
     args = p.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+    exit_with_parent()
     logs = LogBuffer()
     logging.getLogger().addHandler(logs)
 
