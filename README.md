@@ -165,4 +165,3 @@ any of these options through to the bridge.
 - `web/theme.css`: colors and controls shared by both pages
 - `bridge/server.py`: serves the page and relays input to NUXBT
 - `setup-pi.sh`: one-time install for Raspberry Pi / Debian / Ubuntu
-# switch-phone-pad
