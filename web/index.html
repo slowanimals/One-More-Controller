@@ -155,11 +155,6 @@
   #settings label { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 0; font-size: 15.5px; font-weight: 750; border-bottom: 2px solid var(--surface-2); }
   #settings label small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; margin-top: 2px; }
   #settings .range { width: 150px; }
-  #tryHaptic {
-    border: 0; min-height: 32px; padding: 0 14px; border-radius: 999px; font: 800 13px var(--font); color: var(--accent-ink);
-    background: var(--btn-face); box-shadow: var(--btn-shadow);
-  }
-  #tryHaptic:active { background: var(--btn-press); box-shadow: var(--btn-press-shadow); }
   #deadVal { font: 600 12px var(--mono); color: var(--muted); min-width: 30px; text-align: right; }
   #settings .foot { display: flex; gap: 10px; margin-top: 16px; }
   #settings .foot > * {
@@ -180,7 +175,13 @@
   #install b { font-weight: 800; color: var(--accent-ink); }
   #install button { border: 0; background: var(--surface-2); color: var(--muted); width: 28px; height: 28px; border-radius: 50%; font-size: 14px; font-weight: 800; }
   @keyframes rise { from { transform: translate(-50%, -24px); opacity: 0; } }
-  #haptic { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+  /* iPhone haptics: an invisible label over each button, with its own switch
+     inside. The user's real tap on the label toggles the switch, and iOS
+     plays its switch haptic. */
+  .hx { position: absolute; inset: 0; border-radius: inherit; z-index: 1; display: block; }
+  .hx input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+  body.no-hx .hx { display: none; }
+  .dpad > .hx { pointer-events: auto; }
 </style>
 </head>
 <body>
@@ -249,7 +250,7 @@
     <div class="grab"></div>
     <h2>Settings</h2>
     <label><span>Haptic tap<small id="hapticHint">Feel a tap on every press.</small></span>
-      <span style="display:flex;align-items:center;gap:12px"><button type="button" id="tryHaptic">Try it</button><input type="checkbox" switch class="toggle" id="optHaptic" checked></span></label>
+      <input type="checkbox" switch class="toggle" id="optHaptic" checked></label>
     <label><span>Stick dead zone<small>Ignore tiny stick movements.</small></span>
       <span style="display:flex;align-items:center;gap:10px"><input type="range" class="range" id="optDead" min="0" max="30" value="8"><span id="deadVal"></span></span></label>
     <label><span>Swap A/B and X/Y<small>Xbox-style button positions.</small></span><input type="checkbox" switch class="toggle" id="optSwap"></label>
@@ -260,8 +261,6 @@
   </div>
 </div>
 <div id="install"><span>For full screen: <b>Share → Add to Home Screen</b></span><button id="installX" aria-label="Dismiss">✕</button></div>
-<!-- iOS 18+ plays a system haptic when a switch toggle's label is clicked. -->
-<label id="hapticLabel"><input type="checkbox" switch id="haptic"></label>
 
 <script>
 (() => {
@@ -289,7 +288,7 @@
     const map = optSwap.checked ? faceSwap : face;
     for (const pos in map) {
       const el = document.querySelector(".face ." + pos);
-      el.dataset.b = map[pos]; el.textContent = map[pos];
+      el.dataset.b = map[pos]; (el.querySelector(".cap") || el).textContent = map[pos];
     }
   }
   applySwap();
@@ -325,27 +324,45 @@
   }
 
   // ---------- haptics ----------
-  // Android: the Vibration API. iPhone has no vibration API for web pages; the
-  // only way is iOS 18+'s system haptic for <input switch>, played when its
-  // label is clicked. Safari only allows that shortly after a real touch
-  // (user activation), so during play nearly every press buzzes, but the
-  // first press after a long pause can be silent.
-  const hapticLabel = document.getElementById("hapticLabel");
+  // Android: the Vibration API, on press.
+  // iPhone: Safari has no vibration API. Since iOS 26.5 the only haptic a web
+  // page can get is the system tick of an <input type=checkbox switch>, and
+  // only when the user's own tap lands on the switch or its label (a click
+  // from script is ignored). So every button carries an invisible label with
+  // its own switch; tapping the button taps the label. iOS sends that click
+  // when the finger lifts, so on iPhone the tick comes on release.
   const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
               (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const iosHaptics = IOS && "switch" in HTMLInputElement.prototype;
   const androidHaptics = !IOS && typeof navigator.vibrate === "function";
   function buzz(strong) {
-    if (!optHaptic.checked) return;
-    if (androidHaptics) navigator.vibrate(strong ? 20 : 12);
-    else if (iosHaptics) hapticLabel.click();
+    if (optHaptic.checked && androidHaptics) navigator.vibrate(strong ? 20 : 12);
   }
+  if (iosHaptics) {
+    const targets = [...document.querySelectorAll("#pad [data-b], #pad .sl, #dpad")];
+    for (const el of targets) {
+      if (el.id !== "dpad" && !el.querySelector(".cap")) {
+        const cap = document.createElement("span");
+        cap.className = "cap";
+        cap.append(...el.childNodes);
+        el.appendChild(cap);
+      }
+      if (getComputedStyle(el).position === "static") el.style.position = "relative";
+      const label = document.createElement("label");
+      label.className = "hx";
+      label.setAttribute("aria-hidden", "true");
+      const sw = document.createElement("input");
+      sw.type = "checkbox"; sw.setAttribute("switch", ""); sw.tabIndex = -1;
+      label.appendChild(sw);
+      el.appendChild(label);
+    }
+  }
+  const syncHaptics = () => document.body.classList.toggle("no-hx", !optHaptic.checked);
+  optHaptic.addEventListener("change", syncHaptics); syncHaptics();
   const hint = document.getElementById("hapticHint");
-  if (IOS && !iosHaptics) { hint.textContent = "Needs iOS 18 or newer."; }
-  else if (!IOS && !androidHaptics) { hint.textContent = "This browser can't vibrate."; }
-  document.getElementById("tryHaptic").addEventListener("click", () => {
-    const was = optHaptic.checked; optHaptic.checked = true; buzz(true); optHaptic.checked = was;
-  });
+  if (IOS && !iosHaptics) hint.textContent = "Needs iOS 18 or newer.";
+  else if (iosHaptics) hint.textContent = "On iPhone you feel it as you lift your finger.";
+  else if (!androidHaptics) hint.textContent = "This browser can't vibrate.";
 
   // ---------- input state ----------
   const pointers = new Map(); // pointerId -> {stick:"ls"|"rs", zone} | {btns:[...]}
@@ -432,7 +449,7 @@
 
   const pad = document.getElementById("pad");
   pad.addEventListener("pointerdown", e => {
-    e.preventDefault();
+    if (!e.target.closest(".hx")) e.preventDefault(); // let iOS turn a tap on a haptic label into a click
     const zone = e.target.closest(".stick-zone");
     if (zone) {
       const p = { stick: zone.dataset.stick, zone };
@@ -465,7 +482,10 @@
   window.addEventListener("pointerup", end);
   window.addEventListener("pointercancel", end);
   // iOS: stop long-press menus, double-tap zoom and pinch.
-  for (const t of ["touchstart", "touchmove", "gesturestart", "contextmenu", "dblclick"])
+  pad.addEventListener("touchstart", e => {
+    if (!(iosHaptics && optHaptic.checked && e.target.closest(".hx"))) e.preventDefault();
+  }, { passive: false });
+  for (const t of ["touchmove", "gesturestart", "contextmenu", "dblclick"])
     pad.addEventListener(t, e => e.preventDefault(), { passive: false });
 
   function releaseAll() {
