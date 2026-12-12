@@ -152,6 +152,11 @@
   #settings label { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 11px 0; font-size: 15.5px; font-weight: 750; border-bottom: 2px solid var(--surface-2); }
   #settings label small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; margin-top: 2px; }
   #settings .range { width: 150px; }
+  #tryHaptic {
+    border: 0; min-height: 32px; padding: 0 14px; border-radius: 999px; font: 800 13px var(--font); color: var(--accent-ink);
+    background: var(--btn-face); box-shadow: var(--btn-shadow);
+  }
+  #tryHaptic:active { background: var(--btn-press); box-shadow: var(--btn-press-shadow); }
   #deadVal { font: 600 12px var(--mono); color: var(--muted); min-width: 30px; text-align: right; }
   #settings .foot { display: flex; gap: 10px; margin-top: 16px; }
   #settings .foot > * {
@@ -240,10 +245,11 @@
   <div class="card" role="dialog" aria-label="Settings">
     <div class="grab"></div>
     <h2>Settings</h2>
-    <label>Haptic tap<input type="checkbox" class="toggle" id="optHaptic" checked></label>
+    <label><span>Haptic tap<small id="hapticHint">Feel a tap on every press.</small></span>
+      <span style="display:flex;align-items:center;gap:12px"><button type="button" id="tryHaptic">Try it</button><input type="checkbox" switch class="toggle" id="optHaptic" checked></span></label>
     <label><span>Stick dead zone<small>Ignore tiny stick movements.</small></span>
       <span style="display:flex;align-items:center;gap:10px"><input type="range" class="range" id="optDead" min="0" max="30" value="8"><span id="deadVal"></span></span></label>
-    <label><span>Swap A/B and X/Y<small>Xbox-style button positions.</small></span><input type="checkbox" class="toggle" id="optSwap"></label>
+    <label><span>Swap A/B and X/Y<small>Xbox-style button positions.</small></span><input type="checkbox" switch class="toggle" id="optSwap"></label>
     <div class="foot">
       <a id="dashLink" href="/bridge" target="_blank">Bridge dashboard</a>
       <button id="close">Done</button>
@@ -300,12 +306,27 @@
   }
 
   // ---------- haptics ----------
+  // Android: the Vibration API. iPhone has no vibration API for web pages; the
+  // only way is iOS 18+'s system haptic for <input switch>, played when its
+  // label is clicked. Safari only allows that shortly after a real touch
+  // (user activation), so during play nearly every press buzzes, but the
+  // first press after a long pause can be silent.
   const hapticLabel = document.getElementById("hapticLabel");
-  function buzz() {
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+              (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const iosHaptics = IOS && "switch" in HTMLInputElement.prototype;
+  const androidHaptics = !IOS && typeof navigator.vibrate === "function";
+  function buzz(strong) {
     if (!optHaptic.checked) return;
-    if (navigator.vibrate) navigator.vibrate(8); // Android
-    else hapticLabel.click();                    // iOS 18+
+    if (androidHaptics) navigator.vibrate(strong ? 20 : 12);
+    else if (iosHaptics) hapticLabel.click();
   }
+  const hint = document.getElementById("hapticHint");
+  if (IOS && !iosHaptics) { hint.textContent = "Needs iOS 18 or newer."; }
+  else if (!IOS && !androidHaptics) { hint.textContent = "This browser can't vibrate."; }
+  document.getElementById("tryHaptic").addEventListener("click", () => {
+    const was = optHaptic.checked; optHaptic.checked = true; buzz(true); optHaptic.checked = was;
+  });
 
   // ---------- input state ----------
   const pointers = new Map(); // pointerId -> {stick:"ls"|"rs", zone} | {btns:[...]}
@@ -342,6 +363,8 @@
     const rad = r.width / 2;
     let dx = (x - (r.left + rad)) / rad, dy = (y - (r.top + rad)) / rad;
     const m = Math.hypot(dx, dy);
+    if (m >= 0.97 && !p.atRim) { p.atRim = true; buzz(); }
+    else if (m < 0.85) p.atRim = false;
     if (m > 1) { dx /= m; dy /= m; }
     const dead = optDead.value / 100;
     const mag = Math.min(1, m);
@@ -395,6 +418,7 @@
     if (zone) {
       const p = { stick: zone.dataset.stick, zone };
       zone.classList.add("active");
+      buzz();
       pointers.set(e.pointerId, p);
       setStick(p, e.clientX, e.clientY);
     } else {
