@@ -1,8 +1,8 @@
 # Phone Pad: use your iPhone as a Nintendo Switch controller
 
 Open a link on your iPhone, add it to your Home Screen, and the phone becomes a
-full controller: two sticks, D-pad, ABXY, L/R/ZL/ZR, +/−, Home, Capture and
-stick clicks, with multi-touch and haptic taps.
+full controller: two sticks, D-pad, ABXY, L/R/ZL/ZR, +/−, Home and Capture,
+with multi-touch and haptic taps.
 
 The bridge's own Bluetooth poses as the controller, on a Mac or on Linux:
 
