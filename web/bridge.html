@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c0e12">
+<link rel="icon" href="icon-180.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="theme.css">
+<title>Phone Pad · Bridge</title>
+<style>
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--ink); font: 400 15px/1.5 var(--font);
+    background:
+      radial-gradient(1100px 560px at 8% -12%, rgba(139, 124, 246, 0.13), transparent 62%),
+      radial-gradient(900px 520px at 100% -8%, rgba(242, 169, 59, 0.08), transparent 58%),
+      var(--bg);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; }
+  h1, h2, p { margin: 0; }
+
+  .wrap {
+    max-width: 1120px; margin: 0 auto;
+    padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+             max(32px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  }
+
+  /* ---------- top bar ---------- */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .mark {
+    width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center;
+    background: linear-gradient(135deg, var(--left) 0%, #b38bd0 50%, var(--right) 100%);
+    box-shadow: 0 6px 20px rgba(139, 124, 246, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  .brand b { display: block; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+  .brand span { display: block; font-size: 13px; color: var(--muted); margin-top: -2px; }
+  .host {
+    display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 999px;
+    background: var(--surface); border: 1px solid var(--line); font-size: 13px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60vw;
+  }
+  .host b { color: var(--ink); font-weight: 550; }
+
+  /* ---------- cards ---------- */
+  .card {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0) 40%), var(--surface);
+    border: 1px solid var(--line); border-radius: var(--r-lg); padding: 22px;
+  }
+  .card > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  .card h2 { font-size: 15px; font-weight: 620; letter-spacing: -0.005em; }
+  .sub { color: var(--muted); font-size: 13px; }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px;
+    background: var(--surface-2); border: 1px solid var(--line); font-size: 12.5px; color: var(--muted);
+    white-space: nowrap; transition: color var(--t) var(--ease), background var(--t) var(--ease);
+  }
+  .chip.ok { color: var(--ink); background: rgba(60, 207, 122, 0.1); border-color: rgba(60, 207, 122, 0.25); }
+
+  /* ---------- hero status ---------- */
+  .hero {
+    display: grid; grid-template-columns: auto 1fr auto; gap: 22px; align-items: start;
+    padding: 26px 28px; margin-bottom: 16px; position: relative; overflow: hidden;
+    --tone: var(--idle); --tone-soft: rgba(107, 114, 130, 0.14);
+    transition: border-color var(--t) var(--ease);
+  }
+  .hero[data-tone="ok"]   { --tone: var(--ok);   --tone-soft: rgba(60, 207, 122, 0.14); }
+  .hero[data-tone="warn"] { --tone: var(--warn); --tone-soft: rgba(242, 179, 61, 0.14); }
+  .hero[data-tone="bad"]  { --tone: var(--bad);  --tone-soft: rgba(240, 86, 74, 0.14); }
+  .hero[data-tone="test"] { --tone: var(--left); --tone-soft: var(--left-soft); }
+  .hero::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(520px 220px at 0% 0%, var(--tone-soft), transparent 70%);
+    transition: opacity var(--t) var(--ease);
+  }
+  .orb {
+    width: 56px; height: 56px; border-radius: 50%; position: relative; display: grid; place-items: center;
+    background: var(--tone-soft); transition: background var(--t) var(--ease);
+  }
+  .orb::after {
+    content: ""; width: 18px; height: 18px; border-radius: 50%; background: var(--tone);
+    box-shadow: 0 0 18px var(--tone); transition: background var(--t) var(--ease), box-shadow var(--t) var(--ease);
+  }
+  .orb::before {
+    content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--tone); opacity: 0;
+  }
+  .hero.busy .orb::before { animation: ping 1.8s var(--ease) infinite; }
+  @keyframes ping { 0% { transform: scale(0.45); opacity: 0.7; } 100% { transform: scale(1.25); opacity: 0; } }
+
+  .hero-text { position: relative; min-width: 0; }
+  .eyebrow { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tone); margin-bottom: 4px; transition: color var(--t) var(--ease); }
+  .hero h1 { font-size: clamp(24px, 3.2vw, 30px); font-weight: 680; letter-spacing: -0.02em; line-height: 1.15; }
+  .hero-body { color: var(--muted); margin-top: 8px; max-width: 60ch; }
+  .hero-body code { font-family: var(--mono); font-size: 13px; color: var(--ink); background: var(--surface-2); padding: 2px 6px; border-radius: 6px; }
+
+  .steps[hidden] { display: none; }
+  .steps { list-style: none; padding: 0; margin: 18px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .steps li {
+    display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-md);
+    background: var(--surface-2); border: 1px solid var(--line); font-size: 13.5px; line-height: 1.4;
+  }
+  .steps .n {
+    flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--tone-soft); color: var(--tone); font-size: 12px; font-weight: 700;
+  }
+  .steps b { font-weight: 600; }
+  .hero-actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+  .hero-actions:empty { display: none; }
+  .hero-meta { position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+
+  /* ---------- buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px;
+    padding: 0 16px; border-radius: 12px; border: 1px solid var(--line-strong); cursor: pointer;
+    background: var(--surface-2); font-size: 14px; font-weight: 560; white-space: nowrap;
+    transition: background var(--t-fast) var(--ease), transform var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+  }
+  .btn:hover { background: var(--surface-3); }
+  .btn:active { transform: scale(0.97); }
+  .btn.primary { background: var(--ink); color: #0c0e12; border-color: transparent; }
+  .btn.primary:hover { background: #fff; }
+  .btn.danger { color: #ffb4ad; }
+  .btn.small { min-height: 32px; padding: 0 12px; font-size: 13px; border-radius: 10px; }
+  .btn svg { width: 16px; height: 16px; }
+
+  /* ---------- grid ---------- */
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 16px; align-items: start; }
+  .col { display: grid; gap: 16px; }
+
+  /* ---------- phone card ---------- */
+  .qr-row { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center; }
+  .qr {
+    width: 188px; aspect-ratio: 1; padding: 14px; border-radius: 18px; background: #fff;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); display: grid; place-items: center;
+    transition: opacity var(--t) var(--ease), transform var(--t) var(--ease);
+  }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .qr-missing { color: #333; font-size: 12px; text-align: center; line-height: 1.4; }
+  .howto { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .howto li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; font-size: 14px; line-height: 1.4; }
+  .howto .ico {
+    width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center;
+    background: var(--surface-2); border: 1px solid var(--line); color: var(--muted);
+  }
+  .howto .ico svg { width: 15px; height: 15px; }
+  .howto small { display: block; color: var(--muted); font-size: 12.5px; }
+  .link-row {
+    display: flex; align-items: center; gap: 8px; margin-top: 18px; padding: 6px 6px 6px 14px;
+    border-radius: 14px; background: var(--bg); border: 1px solid var(--line);
+  }
+  .link-row code { flex: 1; min-width: 0; font: 500 14px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ---------- live preview ---------- */
+  .live svg { width: 100%; height: auto; display: block; max-height: 300px; }
+  .pad-body { fill: var(--surface-2); filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.45)); }
+  .k { fill: #2b303b; transition: fill 90ms linear; }
+  .k.on.l { fill: var(--left); }
+  .k.on.r { fill: var(--right); }
+  .lbl { fill: var(--muted); font: 600 9px var(--font); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+  .lbl.big { font-size: 10.5px; }
+  .k.on + .lbl, .lbl.on { fill: #fff; }
+  .well { fill: #0f1217; stroke: rgba(255, 255, 255, 0.05); }
+  .knob { fill: #3b414e; transition: fill 90ms linear; }
+  .knob.l.on { fill: var(--left); } .knob.r.on { fill: var(--right); }
+  .knob-ring { fill: none; stroke: #fff; stroke-width: 2.5; opacity: 0; transition: opacity 90ms linear; }
+  .knob-ring.on { opacity: 1; }
+  .half { transition: opacity var(--t) var(--ease); }
+  .half.unused { opacity: 0.22; }
+  .readout { display: flex; justify-content: space-between; gap: 12px; margin-top: 10px; font: 500 12.5px var(--mono); color: var(--muted); }
+  .readout b { color: var(--ink); font-weight: 550; }
+
+  /* ---------- controller settings ---------- */
+  .seg {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px;
+    background: var(--bg); border: 1px solid var(--line); position: relative;
+  }
+  .seg button {
+    position: relative; z-index: 1; border: 0; background: transparent; cursor: pointer; padding: 10px 6px;
+    border-radius: 10px; font-size: 13.5px; font-weight: 560; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: color var(--t) var(--ease);
+  }
+  .seg button svg { width: 30px; height: 20px; }
+  .seg button[aria-checked="true"] { color: var(--ink); }
+  .seg .thumb {
+    position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 16px) / 3);
+    border-radius: 10px; background: var(--surface-3); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 2px 8px rgba(0, 0, 0, 0.3);
+    transition: transform var(--t) var(--ease);
+  }
+  .hint { color: var(--muted); font-size: 12.5px; margin-top: 10px; }
+  .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+  .confirm {
+    display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--t) var(--ease), margin var(--t) var(--ease);
+  }
+  .confirm > div { overflow: hidden; }
+  .confirm.open { grid-template-rows: 1fr; margin-top: 14px; }
+  .confirm-box {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between;
+    padding: 14px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--line-strong);
+  }
+  .confirm-box p { font-size: 13.5px; flex: 1 1 220px; }
+  .confirm-box p small { display: block; color: var(--muted); font-size: 12.5px; }
+  .confirm-box .btns { display: flex; gap: 8px; }
+
+  /* ---------- log ---------- */
+  details.log { padding: 0; }
+  details.log summary {
+    list-style: none; cursor: pointer; padding: 16px 22px; display: flex; align-items: center; gap: 10px;
+    font-size: 14px; font-weight: 600;
+  }
+  details.log summary::-webkit-details-marker { display: none; }
+  details.log summary .chev { transition: transform var(--t) var(--ease); color: var(--muted); }
+  details.log[open] summary .chev { transform: rotate(90deg); }
+  details.log summary .sub { font-weight: 400; margin-left: auto; }
+  .lines {
+    margin: 0; padding: 0 22px 18px; max-height: 280px; overflow: auto; font: 12.5px/1.65 var(--mono);
+    color: var(--muted);
+  }
+  .lines div { white-space: pre-wrap; word-break: break-word; }
+  .lines time { color: var(--faint); margin-right: 10px; }
+  .lines .WARNING { color: var(--warn); }
+  .lines .ERROR, .lines .CRITICAL { color: var(--bad); }
+
+  /* ---------- offline ---------- */
+  .offline {
+    position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top)); z-index: 20;
+    transform: translate(-50%, calc(-100% - 40px)); transition: transform 320ms var(--ease);
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px 12px 14px; border-radius: 16px;
+    background: rgba(28, 31, 38, 0.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--line-strong); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    width: max-content; max-width: calc(100vw - 32px); font-size: 14px;
+  }
+  .offline.show { transform: translate(-50%, 0); }
+  .offline small { display: block; color: var(--muted); font-size: 12.5px; }
+  .offline code { font-family: var(--mono); color: var(--ink); }
+  body.is-offline main { opacity: 0.45; filter: saturate(0.6); pointer-events: none; }
+  main { transition: opacity var(--t) var(--ease), filter var(--t) var(--ease); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); z-index: 20;
+    transform: translate(-50%, calc(100% + 40px)); visibility: hidden;
+    transition: transform 280ms var(--ease), visibility 0s 280ms;
+    padding: 10px 16px; border-radius: 12px; background: var(--ink); color: #0c0e12; font-size: 14px; font-weight: 560;
+  }
+  .toast.show { transform: translate(-50%, 0); visibility: visible; transition: transform 280ms var(--ease); }
+
+  /* ---------- responsive ---------- */
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+    .hero { grid-template-columns: auto 1fr; }
+    .hero-meta { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: flex-start; }
+  }
+  @media (max-width: 620px) {
+    .wrap { padding-left: max(14px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); }
+    .card { padding: 18px; border-radius: 20px; }
+    .hero { padding: 20px; gap: 14px 16px; }
+    .orb { width: 44px; height: 44px; }
+    .steps { grid-template-columns: 1fr; }
+    .qr-row { grid-template-columns: 1fr; justify-items: center; }
+    .qr { width: min(240px, 70vw); }
+    .host .hide-sm { display: none; }
+    .seg button { font-size: 12px; white-space: nowrap; padding: 9px 2px; }
+    details.log summary { padding: 16px 18px; }
+    .lines { padding: 0 18px 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="6"/><path d="M7 10v4M5 12h4"/><circle cx="16" cy="11" r=".9" fill="#fff"/><circle cx="18" cy="13.5" r=".9" fill="#fff"/></svg>
+      </div>
+      <div><b>Phone Pad</b><span>Bridge</span></div>
+    </div>
+    <div class="host" title="This bridge"><span class="dot" id="linkDot"></span><span id="hostText">Connecting…</span></div>
+  </header>
+
+  <main>
+    <section class="card hero busy" id="hero" data-tone="idle">
+      <div class="orb" aria-hidden="true"></div>
+      <div class="hero-text">
+        <p class="eyebrow" id="eyebrow">Nintendo Switch</p>
+        <h1 id="heroTitle" aria-live="polite">Connecting to the bridge…</h1>
+        <p class="hero-body" id="heroBody">One moment.</p>
+        <ol class="steps" id="pairSteps" hidden>
+          <li><span class="n">1</span><span>Turn on your Switch and go to the <b>Home</b> menu.</span></li>
+          <li><span class="n">2</span><span>Open <b>Controllers</b> → <b>Change Grip/Order</b> and leave it open.</span></li>
+          <li><span class="n">3</span><span>Phone Pad shows up within about <b>10 seconds</b>.</span></li>
+        </ol>
+        <div class="hero-actions" id="heroActions"></div>
+      </div>
+      <div class="hero-meta">
+        <span class="chip" id="typeChip">—</span>
+        <span class="sub" id="since"></span>
+      </div>
+    </section>
+
+    <div class="grid">
+      <div class="col">
+      <section class="card phone" aria-labelledby="phoneH">
+        <header>
+          <h2 id="phoneH">Connect your phone</h2>
+          <span class="chip" id="phoneChip"><span class="dot" id="phoneDot"></span><span id="phoneText">No phone yet</span></span>
+        </header>
+        <div class="qr-row">
+          <div class="qr" id="qr" role="img" aria-label="QR code for the phone controller link"></div>
+          <ol class="howto">
+            <li><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg></span>
+              <span>Scan with your iPhone's Camera<small>Same Wi-Fi as this bridge.</small></span></li>
+            <li><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span>
+              <span>Share → Add to Home Screen<small>It then opens full screen, like an app.</small></span></li>
+            <li><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M17 3l2 2-2 2"/></svg></span>
+              <span>Turn the phone sideways<small>The dot in the middle turns green when you're set.</small></span></li>
+          </ol>
+        </div>
+        <div class="link-row">
+          <code id="url">—</code>
+          <button class="btn small" id="copy" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+            Copy
+          </button>
+        </div>
+      </section>
+        <section class="card" aria-labelledby="ctlH">
+          <header><h2 id="ctlH">Controller</h2><span class="sub" id="ctlNote"></span></header>
+          <div class="seg" role="radiogroup" aria-label="Controller type" id="seg">
+            <span class="thumb" id="thumb"></span>
+            <button type="button" role="radio" data-type="pro" aria-checked="false">
+              <svg viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 3h14a7 7 0 0 1 6.6 9.3l-1 3A3.2 3.2 0 0 1 22 15l-2-3h-10l-2 3a3.2 3.2 0 0 1-5.6.3l-1-3A7 7 0 0 1 8 3z"/></svg>
+              Pro Controller</button>
+            <button type="button" role="radio" data-type="left" aria-checked="false">
+              <svg viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="20" height="10" rx="5"/><circle cx="11" cy="10" r="2" fill="currentColor"/></svg>
+              Left Joy-Con</button>
+            <button type="button" role="radio" data-type="right" aria-checked="false">
+              <svg viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="20" height="10" rx="5"/><circle cx="19" cy="10" r="2" fill="currentColor"/></svg>
+              Right Joy-Con</button>
+          </div>
+          <p class="hint">Pro Controller works in every game. A single sideways Joy-Con adds SL and SR.</p>
+          <div class="actions">
+            <button class="btn" type="button" id="pairBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>
+              Pair with a new Switch</button>
+            <button class="btn" type="button" id="restartBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+              Restart bridge</button>
+          </div>
+          <div class="confirm" id="confirm" aria-live="polite"><div>
+            <div class="confirm-box">
+              <p id="confirmText"></p>
+              <div class="btns">
+                <button class="btn small" type="button" id="confirmNo">Cancel</button>
+                <button class="btn small primary" type="button" id="confirmYes">Continue</button>
+              </div>
+            </div>
+          </div></div>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="card live" aria-labelledby="liveH">
+          <header><h2 id="liveH">Live input</h2><span class="sub" id="pressed">Nothing pressed</span></header>
+          <svg viewBox="0 0 400 240" aria-label="Controller preview: shows the buttons pressed on the phone">
+            <g class="half" data-half="left">
+              <rect class="k l" data-k="ZL" x="68" y="2" width="84" height="18" rx="9"/><text class="lbl" x="110" y="11">ZL</text>
+              <rect class="k l" data-k="L" x="76" y="20" width="76" height="20" rx="8"/><text class="lbl" x="114" y="29">L</text>
+            </g>
+            <g class="half" data-half="right">
+              <rect class="k r" data-k="ZR" x="248" y="2" width="84" height="18" rx="9"/><text class="lbl" x="290" y="11">ZR</text>
+              <rect class="k r" data-k="R" x="248" y="20" width="76" height="20" rx="8"/><text class="lbl" x="286" y="29">R</text>
+            </g>
+            <g class="pad-body">
+              <rect x="48" y="36" width="304" height="124" rx="62"/>
+              <ellipse cx="112" cy="152" rx="72" ry="80"/>
+              <ellipse cx="288" cy="152" rx="72" ry="80"/>
+            </g>
+            <g class="half" data-half="left">
+              <circle class="well" cx="112" cy="94" r="29"/>
+              <g id="lsKnob"><circle class="knob l" cx="112" cy="94" r="17"/><circle class="knob-ring" data-k="LS" cx="112" cy="94" r="17"/></g>
+              <circle class="k l" data-k="DPAD_UP" cx="166" cy="130" r="10"/><text class="lbl" x="166" y="130">▲</text>
+              <circle class="k l" data-k="DPAD_DOWN" cx="166" cy="170" r="10"/><text class="lbl" x="166" y="170">▼</text>
+              <circle class="k l" data-k="DPAD_LEFT" cx="146" cy="150" r="10"/><text class="lbl" x="146" y="150">◀</text>
+              <circle class="k l" data-k="DPAD_RIGHT" cx="186" cy="150" r="10"/><text class="lbl" x="186" y="150">▶</text>
+              <circle class="k l" data-k="MINUS" cx="172" cy="66" r="8"/><text class="lbl big" x="172" y="66">−</text>
+              <rect class="k l" data-k="CAPTURE" x="166" y="90" width="13" height="13" rx="3"/>
+            </g>
+            <g class="half" data-half="right">
+              <circle class="k r" data-k="X" cx="288" cy="70" r="12"/><text class="lbl big" x="288" y="70">X</text>
+              <circle class="k r" data-k="B" cx="288" cy="116" r="12"/><text class="lbl big" x="288" y="116">B</text>
+              <circle class="k r" data-k="Y" cx="265" cy="93" r="12"/><text class="lbl big" x="265" y="93">Y</text>
+              <circle class="k r" data-k="A" cx="311" cy="93" r="12"/><text class="lbl big" x="311" y="93">A</text>
+              <circle class="well" cx="234" cy="150" r="29"/>
+              <g id="rsKnob"><circle class="knob r" cx="234" cy="150" r="17"/><circle class="knob-ring" data-k="RS" cx="234" cy="150" r="17"/></g>
+              <circle class="k r" data-k="PLUS" cx="228" cy="66" r="8"/><text class="lbl big" x="228" y="66">+</text>
+              <circle class="k r" data-k="HOME" cx="228" cy="96" r="8"/><text class="lbl" x="228" y="96">⌂</text>
+            </g>
+          </svg>
+          <div class="readout"><span>L stick <b id="lsv">0, 0</b></span><span>R stick <b id="rsv">0, 0</b></span></div>
+        </section>
+
+        <details class="card log" id="logBox">
+          <summary>
+            <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+            Details
+            <span class="sub" id="logCount">Bridge log</span>
+          </summary>
+          <div class="lines" id="lines"></div>
+        </details>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="offline" id="offline" role="status">
+  <span class="dot bad"></span>
+  <span><b>Can't reach the bridge</b><small id="offlineText">Start it on the Pi with <code>./start.sh</code>. Retrying…</small></span>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const TYPE_NAMES = { pro: "Pro Controller", left: "Left Joy-Con", right: "Right Joy-Con" };
+
+  // ---------- state copy ----------
+  const STATES = {
+    initializing: { tone: "warn", busy: true, eyebrow: "Getting ready", title: "Starting up",
+      body: "Turning on Bluetooth and getting the controller ready. This takes a few seconds." },
+    connecting: { tone: "warn", busy: true, eyebrow: "Pairing", title: "Waiting for your Switch",
+      body: "Phone Pad is ready to pair. Leave the Switch on the pairing screen until this turns green.", steps: true },
+    reconnecting: { tone: "warn", busy: true, eyebrow: "Reconnecting", title: "Looking for your Switch",
+      body: "Phone Pad will reconnect to the Switch it paired with before. Just make sure the Switch is on and awake: no pairing screen needed.",
+      actions: [["Pair with a new Switch instead", "pair"]] },
+    connected: { tone: "ok", busy: false, eyebrow: "Ready to play", title: "Switch connected",
+      body: "Your phone is now a controller. Pick up your phone and play." },
+    "dry-run": { tone: "test", busy: false, eyebrow: "Test mode", title: "No Switch needed",
+      body: "The bridge is running without Bluetooth. Press buttons on your phone and watch them light up below. Start without <code>--dry-run</code> to play." },
+    crashed: { tone: "bad", busy: false, eyebrow: "Problem", title: "The Bluetooth controller stopped",
+      body: "Something went wrong talking to the Switch. Restarting the bridge usually fixes it; the details are in the log below.",
+      actions: [["Restart bridge", "restart", "primary"]] },
+  };
+
+  // ---------- hero ----------
+  const hero = $("hero");
+  let lastHeroKey = "";
+  function setHero(key, s) {
+    if (key === lastHeroKey) return;
+    lastHeroKey = key;
+    hero.dataset.tone = s.tone;
+    hero.classList.toggle("busy", !!s.busy);
+    $("eyebrow").textContent = s.eyebrow;
+    $("heroTitle").textContent = s.title;
+    $("heroBody").innerHTML = s.body;
+    $("pairSteps").hidden = !s.steps;
+    const box = $("heroActions");
+    box.textContent = "";
+    for (const [label, cmd, cls] of s.actions || []) {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "btn" + (cls ? " " + cls : ""); b.textContent = label;
+      b.addEventListener("click", () => ask(cmd));
+      box.appendChild(b);
+    }
+  }
+
+  // ---------- QR code ----------
+  function drawQR(matrix) {
+    const el = $("qr");
+    if (!matrix) {
+      el.innerHTML = '<p class="qr-missing">Install <b>qrcode</b> on the bridge to show a QR code here.<br>Or type the link below.</p>';
+      return;
+    }
+    const n = matrix.length, finder = (r, c) =>
+      (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
+    let d = "";
+    for (let r = 0; r < n; r++)
+      for (let c = 0; c < n; c++)
+        if (matrix[r][c] && !finder(r, c)) d += `M${c + .06} ${r + .06}h.88v.88h-.88z`;
+    const eye = (x, y) =>
+      `<rect x="${x + .5}" y="${y + .5}" width="6" height="6" rx="1.9" fill="none" stroke="#0c0e12" stroke-width="1"/>` +
+      `<rect x="${x + 2}" y="${y + 2}" width="3" height="3" rx=".9" fill="#0c0e12"/>`;
+    el.innerHTML = `<svg viewBox="0 0 ${n} ${n}" shape-rendering="geometricPrecision"><path d="${d}" fill="#0c0e12"/>` +
+      eye(0, 0) + eye(n - 7, 0) + eye(0, n - 7) + `</svg>`;
+  }
+
+  // ---------- copy link ----------
+  let phoneURL = "";
+  function toast(msg) {
+    const t = $("toast"); t.textContent = msg; t.classList.add("show");
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => t.classList.remove("show"), 1600);
+  }
+  $("copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(phoneURL); toast("Link copied"); }
+    catch { // clipboard needs https or localhost; select the text instead
+      const r = document.createRange(); r.selectNodeContents($("url"));
+      const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast("Link selected: copy it");
+    }
+  });
+
+  // ---------- controller type ----------
+  let currentType = null;
+  const segBtns = [...document.querySelectorAll("#seg button")];
+  function setType(type) {
+    if (type === currentType) return;
+    currentType = type;
+    const i = Math.max(0, segBtns.findIndex(b => b.dataset.type === type));
+    segBtns.forEach((b, j) => b.setAttribute("aria-checked", String(i === j)));
+    $("thumb").style.transform = `translateX(calc(${i * 100}% + ${i * 4}px))`;
+    $("typeChip").textContent = TYPE_NAMES[type] || type;
+    document.querySelectorAll(".half").forEach(g =>
+      g.classList.toggle("unused", (type === "left" && g.dataset.half === "right") ||
+                                   (type === "right" && g.dataset.half === "left")));
+  }
+  segBtns.forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.type !== currentType) ask("type", b.dataset.type);
+  }));
+
+  // ---------- inline confirm ----------
+  let pending = null;
+  const CONFIRM = {
+    type: v => `Switch to <b>${TYPE_NAMES[v]}</b>?<small>The bridge restarts and reconnects in about 10 seconds.</small>`,
+    pair: () => `Pair with a new Switch?<small>Open Controllers → Change Grip/Order on that Switch first. The bridge restarts and waits for it.</small>`,
+    restart: () => `Restart the bridge?<small>Your phone reconnects by itself.</small>`,
+  };
+  function ask(cmd, value) {
+    pending = { cmd, value };
+    $("confirmText").innerHTML = CONFIRM[cmd](value);
+    $("confirm").classList.add("open");
+    $("confirmYes").focus({ preventScroll: true });
+    $("confirm").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  function closeConfirm() { pending = null; $("confirm").classList.remove("open"); }
+  $("confirmNo").addEventListener("click", closeConfirm);
+  $("confirmYes").addEventListener("click", () => {
+    if (pending && ws && ws.readyState === 1) ws.send(JSON.stringify(pending));
+    closeConfirm();
+  });
+  $("pairBtn").addEventListener("click", () => ask("pair"));
+  $("restartBtn").addEventListener("click", () => ask("restart"));
+
+  // ---------- live input ----------
+  const keys = {};
+  document.querySelectorAll("[data-k]").forEach(el => (keys[el.dataset.k] = el));
+  const knobs = { ls: $("lsKnob"), rs: $("rsKnob") };
+  let input = null, inputDirty = false;
+  const NICE = { DPAD_UP: "↑", DPAD_DOWN: "↓", DPAD_LEFT: "←", DPAD_RIGHT: "→", PLUS: "+", MINUS: "−",
+                 HOME: "Home", CAPTURE: "Capture", JCL_SL: "SL", JCL_SR: "SR", JCR_SL: "SL", JCR_SR: "SR" };
+  function renderInput() {
+    inputDirty = false;
+    if (!input) return;
+    const on = new Set(input.b);
+    if (input.ls[2]) on.add("LS");
+    if (input.rs[2]) on.add("RS");
+    for (const k in keys) keys[k].classList.toggle("on", on.has(k));
+    for (const s of ["ls", "rs"]) {
+      const [x, y] = input[s];
+      knobs[s].setAttribute("transform", `translate(${(x / 100 * 12).toFixed(1)} ${(-y / 100 * 12).toFixed(1)})`);
+      knobs[s].querySelector(".knob").classList.toggle("on", x !== 0 || y !== 0);
+    }
+    $("lsv").textContent = `${input.ls[0]}, ${input.ls[1]}`;
+    $("rsv").textContent = `${input.rs[0]}, ${input.rs[1]}`;
+    const names = [...on].map(b => NICE[b] || b);
+    $("pressed").textContent = names.length ? names.join(" · ") : "Nothing pressed";
+  }
+
+  // ---------- phone ----------
+  function setPhone(p) {
+    const chip = $("phoneChip");
+    if (p && p.connected) {
+      chip.classList.add("ok"); $("phoneDot").className = "dot ok";
+      $("phoneText").textContent = `${p.device || "Phone"} connected` + (p.latency != null ? ` · ${p.latency} ms` : "");
+    } else {
+      chip.classList.remove("ok"); $("phoneDot").className = "dot";
+      $("phoneText").textContent = "No phone yet";
+    }
+  }
+
+  // ---------- log ----------
+  const linesEl = $("lines");
+  let logN = 0;
+  function addLog(rows) {
+    const stick = linesEl.scrollHeight - linesEl.scrollTop - linesEl.clientHeight < 24;
+    for (const [, ts, level, msg] of rows) {
+      const div = document.createElement("div");
+      div.className = level;
+      const t = document.createElement("time");
+      t.textContent = new Date(ts * 1000).toLocaleTimeString([], { hour12: false });
+      div.append(t, msg);
+      linesEl.appendChild(div);
+      logN++;
+    }
+    while (linesEl.childElementCount > 300) linesEl.firstChild.remove();
+    $("logCount").textContent = `${logN} line${logN === 1 ? "" : "s"}`;
+    if (stick) linesEl.scrollTop = linesEl.scrollHeight;
+    const err = rows.filter(r => r[2] === "ERROR").pop();
+    if (err) lastError = err[3].split("\n").filter(Boolean).pop();
+  }
+  let lastError = "";
+
+  // ---------- socket ----------
+  let ws = null, retry = 600, restartingUntil = 0, since = null;
+  function connect() {
+    ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/dash");
+    ws.onopen = () => {
+      retry = 600;
+      document.body.classList.remove("is-offline"); $("offline").classList.remove("show");
+      $("linkDot").className = "dot ok";
+      linesEl.textContent = ""; logN = 0;
+    };
+    ws.onmessage = ev => {
+      const m = JSON.parse(ev.data);
+      if (m.hello) {
+        phoneURL = m.hello.url;
+        $("url").textContent = phoneURL.replace(/^https?:\/\//, "");
+        $("hostText").innerHTML = `<b>${m.hello.host}</b><span class="hide-sm"> · ${phoneURL.replace(/^https?:\/\//, "")}</span>`;
+        drawQR(m.hello.qr);
+        restartingUntil = 0;
+      }
+      if (m.log) addLog(m.log);
+      if (m.input) { input = m.input; if (!inputDirty) { inputDirty = true; requestAnimationFrame(renderInput); } }
+      if (m.restarting) {
+        restartingUntil = Date.now() + 30000; lastHeroKey = "";
+        setHero("restarting", { tone: "warn", busy: true, eyebrow: "Restarting", title: m.restarting + "…",
+          body: "The bridge is restarting. This page and your phone reconnect by themselves." });
+      }
+      if (m.status && Date.now() > restartingUntil) {
+        const s = STATES[m.status] || { tone: "warn", busy: true, eyebrow: "Status", title: m.status, body: "" };
+        if (m.status === "crashed" && lastError) {
+          setHero("crashed:" + lastError, { ...s, body: s.body + `<br><code>${lastError.replace(/[<&]/g, c => c === "<" ? "&lt;" : "&amp;")}</code>` });
+        } else setHero(m.status, s);
+        if (m.status === "connected") { since = since || Date.now(); } else since = null;
+        $("since").textContent = since ? "since " + new Date(since).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+        setType(m.type);
+        setPhone(m.phone);
+      }
+    };
+    ws.onclose = () => {
+      $("linkDot").className = "dot bad";
+      setPhone(null);
+      if (Date.now() > restartingUntil) {
+        document.body.classList.add("is-offline"); $("offline").classList.add("show");
+        lastHeroKey = "";
+      }
+      setTimeout(connect, retry); retry = Math.min(retry * 1.6, 4000);
+    };
+  }
+  connect();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Start Phone Pad: one command, nothing to remember.
+#
+#   ./start.sh              start the bridge and open the dashboard
+#                           (Linux: real Switch over Bluetooth; macOS: test mode)
+#   ./start.sh --dry-run    test mode anywhere (no Switch, no sudo)
+#   ./start.sh --service    start automatically at every boot (Linux)
+#
+# Any other options go to bridge/server.py (--type left, --pair, --port 9000).
+set -euo pipefail
+cd "$(dirname "$0")"
+DIR="$PWD"
+
+bold=$'\033[1m'; dim=$'\033[2m'; off=$'\033[0m'
+[[ -t 1 ]] || { bold=""; dim=""; off=""; }
+say() { echo "${bold}==>${off} $*"; }
+
+ARGS=("$@")
+PORT=8080
+DRY=0
+for ((i = 0; i < ${#ARGS[@]}; i++)); do
+  case "${ARGS[i]}" in
+    --port) PORT="${ARGS[i + 1]:-8080}" ;;
+    --port=*) PORT="${ARGS[i]#--port=}" ;;
+    --dry-run) DRY=1 ;;
+    --service) exec ./setup-pi.sh --service ;;
+    -h|--help) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+  esac
+done
+DASH="http://localhost:$PORT/bridge"
+
+# Open the dashboard in a browser, as the desktop user (never as root).
+open_dashboard() {
+  if [[ "$(uname)" == Darwin ]]; then
+    open "$DASH"
+  elif [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && command -v xdg-open >/dev/null; then
+    if [[ $EUID -eq 0 && -n "${SUDO_USER:-}" ]]; then
+      sudo -u "$SUDO_USER" env DISPLAY="${DISPLAY:-}" WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
+        XDG_RUNTIME_DIR="/run/user/$(id -u "$SUDO_USER")" xdg-open "$DASH"
+    else
+      xdg-open "$DASH"
+    fi
+  fi
+} >/dev/null 2>&1
+
+# Wait for the bridge to answer, then open the dashboard once.
+open_when_ready() {
+  for _ in $(seq 1 120); do
+    if curl -fs -o /dev/null "$DASH" 2>/dev/null; then open_dashboard || true; return; fi
+    sleep 0.5
+  done
+}
+
+if [[ "$(uname)" == Darwin ]]; then
+  # A Mac can't be the Bluetooth controller, but it can run the whole GUI in test mode.
+  if ! .venv/bin/python -c 'import aiohttp, qrcode' 2>/dev/null; then
+    say "First run: setting up Python packages (about a minute)"
+    python3 -m venv .venv
+    .venv/bin/pip install -q --upgrade pip
+    .venv/bin/pip install -q -r bridge/requirements.txt
+  fi
+  [[ $DRY -eq 1 ]] || ARGS+=(--dry-run)
+  say "Starting in test mode (macOS can't talk to a Switch). Opening ${bold}$DASH${off}"
+  open_when_ready &
+  exec .venv/bin/python bridge/server.py "${ARGS[@]+"${ARGS[@]}"}"
+fi
+
+# Linux / Raspberry Pi
+if systemctl is-active --quiet phone-pad 2>/dev/null; then
+  say "Phone Pad is already running as a service."
+  echo "    Dashboard: ${bold}http://$(hostname -I 2>/dev/null | awk '{print $1}'):$PORT/bridge${off}"
+  echo "    ${dim}Logs: journalctl -u phone-pad -f    Stop: sudo systemctl stop phone-pad${off}"
+  open_dashboard || true
+  exit 0
+fi
+
+if ! .venv/bin/python -c 'import aiohttp, qrcode' 2>/dev/null ||
+   { [[ $DRY -eq 0 ]] && ! .venv/bin/python -c 'import nuxbt' 2>/dev/null; }; then
+  say "First run: installing everything (a few minutes, needs sudo once)"
+  ./setup-pi.sh
+fi
+
+if [[ $DRY -eq 0 && $EUID -ne 0 ]]; then
+  say "Bluetooth needs administrator rights: asking for your password"
+  exec sudo --preserve-env=DISPLAY,WAYLAND_DISPLAY,XAUTHORITY "$0" "$@"
+fi
+
+open_when_ready &
+exec "$DIR/.venv/bin/python" "$DIR/bridge/server.py" "${ARGS[@]+"${ARGS[@]}"}"

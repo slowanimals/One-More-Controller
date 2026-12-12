@@ -28,23 +28,47 @@ requires it: Raspberry Pi OS Bookworm, Debian 12 and Ubuntu 24.04 have it;
 on Ubuntu 22.04 the setup script installs `python3.11` for you). The iPhone
 and bridge must be on the same Wi-Fi.
 
-## Setup (once)
+## Start it
 
-On the Pi:
+On the Pi (or Linux PC):
 
 ```bash
 git clone <this folder> phone-pad   # or copy the folder over
 cd phone-pad
-./setup-pi.sh --service             # --service = start automatically at boot
+./start.sh
 ```
 
-Without `--service`, start it yourself:
+That's it. The first run installs everything (a few minutes). After that,
+`./start.sh` asks for your password once (Bluetooth needs it), starts the
+bridge and opens the **bridge dashboard** in a browser. On a Pi with a desktop
+there's also a **Phone Pad** icon in the Games menu.
+
+To have it start by itself every time the Pi boots:
 
 ```bash
-sudo .venv/bin/python bridge/server.py
+./start.sh --service
 ```
 
-The bridge prints a link and a QR code like `http://192.168.1.42:8080`.
+**Trying it on a Mac first?** `./start.sh` works there too, in test mode:
+no Switch, but the whole interface runs so you can try the phone controller
+and the dashboard.
+
+## The bridge dashboard
+
+Open `http://<pi-address>:8080/bridge` from any browser on your Wi-Fi: the
+Pi's own screen, a laptop, or the phone (Settings → Bridge dashboard). The
+terminal prints the exact link. The dashboard shows:
+
+- whether the Switch is connected, with pairing steps when it's waiting
+- a QR code that opens the controller on your iPhone
+- which phone is connected, and its latency
+- a live picture of the controller that lights up as you press buttons
+- the controller type (Pro Controller, Left or Right Joy-Con), a button to pair
+  with a new Switch, and a restart button
+- the bridge's log, under **Details**
+
+Changing the controller type restarts the bridge (about 10 seconds); the phone
+reconnects by itself and the choice is remembered.
 
 ## Pair with the Switch (first time only)
 
@@ -64,6 +88,9 @@ The bridge prints a link and a QR code like `http://192.168.1.42:8080`.
 swapping A/B and X/Y.
 
 ## Options
+
+Most people never need these: the dashboard covers them. `./start.sh` passes
+any of these options through to the bridge.
 
 | Command | What it does |
 |---|---|
@@ -85,12 +112,17 @@ swapping A/B and X/Y.
   HTTPS), rumble, NFC/amiibo and IR.
 - **Switch 2:** NUXBT doesn't support Switch 2 yet (auto-reconnect in
   particular). Original Switch / Lite / OLED are the target.
+- **Anyone on your Wi-Fi** can open the controller and the dashboard, the same
+  as before: keep the bridge on a home network you trust.
 - The bridge's Pi can't use Bluetooth keyboards or mice while it's set up this
   way. Undo with `sudo .venv/bin/nuxbt toggle`.
 
 ## Files
 
+- `start.sh`: one command to install (first time) and start everything
 - `web/index.html`: the phone controller (one file, no build step)
+- `web/bridge.html`: the bridge dashboard
+- `web/theme.css`: colors and controls shared by both pages
 - `bridge/server.py`: serves the page and relays input to NUXBT
 - `setup-pi.sh`: one-time install for Raspberry Pi / Debian / Ubuntu
 # switch-phone-pad
