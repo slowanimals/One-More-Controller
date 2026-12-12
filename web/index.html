@@ -110,7 +110,7 @@
   body.joycon .unused { opacity: .25; }
 
   #status {
-    margin-top: 4px; display: inline-flex; align-items: center; gap: 7px; max-width: 100%;
+    margin-top: auto; display: inline-flex; align-items: center; gap: 7px; max-width: 100%;
     padding: 7px 13px; border-radius: 999px; background: #fff;
     box-shadow: inset 0 0 0 2px var(--line), 0 2px 0 #d3d9e0; font-size: 12px; font-weight: 750; color: var(--muted);
   }
@@ -118,10 +118,13 @@
   #lat { font: 600 11px var(--mono); color: var(--faint); white-space: nowrap; }
   #lat:empty { display: none; }
   #gear {
-    flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 750; color: var(--muted);
-    padding: 7px 14px; border-radius: 999px; background: var(--btn-face); box-shadow: var(--btn-shadow);
+    flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; cursor: pointer;
+    font-size: 13px; font-weight: 800; color: var(--accent-ink);
+    padding: 0 16px; border-radius: 999px; background: var(--btn-face); box-shadow: var(--btn-shadow);
+    transition: transform 110ms var(--bounce), box-shadow 110ms var(--ease), background 110ms linear;
   }
-  #gear svg { width: 14px; height: 14px; color: var(--accent); }
+  #gear.down { transform: scale(0.93); background: var(--btn-press); box-shadow: var(--btn-press-shadow); transition-duration: 0ms; }
+  #gear svg { width: 15px; height: 15px; color: var(--accent); }
 
   /* Overlays */
   .overlay {
@@ -201,7 +204,6 @@
 
   <!-- MIDDLE -->
   <section class="mid">
-    <div id="gear" role="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</div>
     <div class="row">
       <div class="small" data-b="MINUS">−</div>
       <div class="small" data-b="PLUS">+</div>
@@ -215,6 +217,7 @@
       <div class="sl" id="sr">SR</div>
     </div>
     <div id="status"><span class="dot" id="dot"></span><span id="stext">Connecting…</span><span id="lat"></span></div>
+    <div id="gear" role="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Settings</div>
   </section>
 
   <!-- RIGHT HALF -->
@@ -292,7 +295,22 @@
   applySwap();
 
   const settings = document.getElementById("settings");
-  document.getElementById("gear").addEventListener("click", () => settings.classList.add("show"));
+  // The pad cancels touchstart (no zoom/scroll), which on iPhone also cancels
+  // "click" for everything inside it. So Settings opens on pointerup instead.
+  const gear = document.getElementById("gear");
+  let gearPointer = null;
+  gear.addEventListener("pointerdown", e => { gearPointer = e.pointerId; gear.classList.add("down"); });
+  gear.addEventListener("pointerup", e => {
+    if (e.pointerId !== gearPointer) return;
+    gearPointer = null; gear.classList.remove("down");
+    settings.classList.add("show");
+  });
+  gear.addEventListener("pointercancel", () => { gearPointer = null; gear.classList.remove("down"); });
+  gear.addEventListener("pointerleave", () => { gearPointer = null; gear.classList.remove("down"); });
+  gear.tabIndex = 0;
+  gear.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); settings.classList.add("show"); }
+  });
   document.getElementById("close").addEventListener("click", () => settings.classList.remove("show"));
   settings.addEventListener("click", e => { if (e.target === settings) settings.classList.remove("show"); });
 
