@@ -97,18 +97,44 @@ class NuxbtBackend:
         self.ctype = ctype
         kind = {"pro": lib.PRO_CONTROLLER, "left": lib.JOYCON_L, "right": lib.JOYCON_R}[ctype]
 
-        addresses = self.nx.get_switch_addresses() if reconnect else None
+        addresses = self._switch_addresses() if reconnect else None
         if addresses:
             log.info("Reconnecting to paired Switch %s", ", ".join(addresses))
         else:
             log.info("Pairing: open Controllers > Change Grip/Order on the Switch")
         self.idx = self.nx.create_controller(kind, reconnect_address=addresses or None)
 
+    def _switch_addresses(self):
+        """Paired Switch addresses. nuxbt's get_switch_addresses() reads the
+        'Bonded' property, which only exists on BlueZ >= 5.66; fall back to
+        'Paired' on older BlueZ (e.g. 5.64 on Ubuntu 22.04)."""
+        try:
+            return self.nx.get_switch_addresses()
+        except Exception as e:
+            if "Bonded" not in str(e):
+                raise
+        import dbus
+        bus = dbus.SystemBus()
+        try:
+            objs = dbus.Interface(bus.get_object("org.bluez", "/"),
+                                  "org.freedesktop.DBus.ObjectManager").GetManagedObjects()
+            return [str(p["Address"]).upper()
+                    for p in (ifaces.get("org.bluez.Device1") for ifaces in objs.values())
+                    if p and str(p.get("Alias", "")).upper() == "NINTENDO SWITCH"
+                    and (p.get("Bonded", p.get("Paired", False)))]
+        finally:
+            bus.close()
+
     def status(self):
         try:
-            return self.nx.state[self.idx]["state"]
+            st = self.nx.state[self.idx]
+            state = st["state"]
         except Exception:  # manager not ready yet
             return "initializing"
+        if state == "crashed" and not getattr(self, "_crash_logged", False):
+            self._crash_logged = True
+            log.error("Controller crashed:\n%s", st.get("errors"))
+        return state
 
     def apply(self, state):
         pkt = self.nx.create_input_packet()

@@ -15,20 +15,27 @@ sudo apt-get install -y python3 python3-venv python3-dev pkg-config \
 
 echo "==> Finding Python 3.11 or newer (NUXBT needs it)"
 PY=""
-for cand in python3 python3.13 python3.12 python3.11; do
-  if command -v "$cand" >/dev/null 2>&1 &&
-     "$cand" -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+# The Python must also have Bluetooth sockets (socket.AF_BLUETOOTH). uv/pyenv
+# "standalone" builds (e.g. ~/.local/bin/python3.13 from 'uv python install')
+# lack them, and the controller then crashes on connect. Prefer /usr/bin.
+has_py() {
+  "$1" -c 'import sys, socket; sys.exit(sys.version_info < (3, 11) or not hasattr(socket, "AF_BLUETOOTH"))' 2>/dev/null
+}
+for cand in /usr/bin/python3 /usr/bin/python3.13 /usr/bin/python3.12 /usr/bin/python3.11 \
+            python3 python3.13 python3.12 python3.11; do
+  if command -v "$cand" >/dev/null 2>&1 && has_py "$cand"; then
     PY="$cand"; break
   fi
 done
 if [[ -z "$PY" ]]; then
   # Ubuntu 22.04 ships 3.10 but has 3.11 in its repos; try that.
-  sudo apt-get install -y python3.11 python3.11-venv python3.11-dev 2>/dev/null && PY=python3.11
+  sudo apt-get install -y python3.11 python3.11-venv python3.11-dev 2>/dev/null &&
+    has_py /usr/bin/python3.11 && PY=/usr/bin/python3.11
 fi
 if [[ -z "$PY" ]]; then
-  echo "!! NUXBT needs Python 3.11+, but this system has $(python3 --version 2>&1)."
+  echo "!! NUXBT needs Python 3.11+ built with Bluetooth support, and none was found."
   echo "   Upgrade the OS (Raspberry Pi OS Bookworm, Debian 12, Ubuntu 24.04 all work)"
-  echo "   or install Python 3.11+ another way (e.g. 'uv python install 3.12'), then rerun."
+  echo "   or install the distro's python3.11 package. uv/pyenv builds will NOT work."
   exit 1
 fi
 echo "   using $PY ($("$PY" --version))"
