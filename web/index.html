@@ -31,13 +31,15 @@
   .shoulders { display: flex; gap: 8px; }
   .right .shoulders { flex-direction: row-reverse; }
   .shoulder {
-    flex: 1; height: 13vh; min-height: 40px; border-radius: 16px;
+    flex: 1; height: 13vh; height: 13dvh; min-height: 40px; border-radius: 16px;
     display: grid; place-items: center; background: var(--btn-face); box-shadow: var(--btn-shadow);
     font-size: 16px; font-weight: 800; color: #8c949e;
   }
   .left .shoulder { border-top-left-radius: 34px; }
   .right .shoulder { border-top-right-radius: 34px; }
-  .cell { display: grid; place-items: center; min-height: 0; position: relative; }
+  /* Each control is sized from its own slot (cq units), never from the screen, so it
+     can't outgrow the slot when Safari's toolbars or the notch take some space. */
+  .cell { display: grid; place-items: center; min-height: 0; min-width: 0; position: relative; container-type: size; }
 
   /* Buttons: white plastic; pressing lights them blue instantly. */
   [data-b] { transition: transform 110ms var(--bounce), box-shadow 110ms var(--ease), background 110ms linear, color 110ms linear; }
@@ -46,7 +48,7 @@
     background: var(--btn-press); box-shadow: var(--btn-press-shadow); color: var(--accent-ink);
   }
 
-  .face { position: relative; width: min(36vh, 100%); aspect-ratio: 1; }
+  .face { position: relative; width: min(36vh, 94cqmin); aspect-ratio: 1; }
   .face > div {
     position: absolute; width: 36%; height: 36%; border-radius: 50%;
     display: grid; place-items: center; background: var(--btn-face); box-shadow: var(--btn-shadow);
@@ -57,7 +59,7 @@
   .face .w { left: 0; top: 32%; }
   .face .e { right: 0; top: 32%; }
 
-  .dpad { position: relative; width: min(36vh, 100%); aspect-ratio: 1; }
+  .dpad { position: relative; width: min(36vh, 94cqmin); aspect-ratio: 1; }
   .dpad > div {
     position: absolute; width: 34%; height: 34%; border-radius: 14px;
     background: var(--btn-face); box-shadow: var(--btn-shadow);
@@ -70,7 +72,7 @@
   /* Sticks: the whole cell is the touch zone, the base is just the picture. */
   .stick-zone { width: 100%; height: 100%; display: grid; place-items: center; }
   .stick-base {
-    width: min(34vh, 92%); aspect-ratio: 1; border-radius: 50%; position: relative;
+    width: min(34vh, 84cqmin); aspect-ratio: 1; border-radius: 50%; position: relative;
     background: radial-gradient(circle at 50% 40%, #dfe3e8 0 52%, #eceff2 53% 100%);
     box-shadow: inset 0 0 0 2px #d2d8df, inset 0 6px 14px rgba(50, 60, 75, 0.14), 0 2px 0 #fff;
     pointer-events: none;
