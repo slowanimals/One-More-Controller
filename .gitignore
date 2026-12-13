@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 
 bridge/settings.json
+bridge/devices.json

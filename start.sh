@@ -65,7 +65,7 @@ open_when_ready() {
 
 if [[ "$(uname)" == Darwin ]]; then
   # macOS: only Python packages are needed (no Bluetooth setup, no sudo).
-  if ! .venv/bin/python -c 'import aiohttp, qrcode, IOBluetooth, GameController' 2>/dev/null; then
+  if ! .venv/bin/python -c 'import aiohttp, qrcode, IOBluetooth, GameController, hid' 2>/dev/null; then
     say "First run: setting up Python packages (about a minute)"
     python3 -m venv .venv
     .venv/bin/pip install -q --upgrade pip
@@ -104,6 +104,11 @@ if ! .venv/bin/python -c 'import aiohttp, qrcode' 2>/dev/null ||
    { [[ $DRY -eq 0 && $BOARD -eq 0 ]] && ! .venv/bin/python -c 'import nuxbt' 2>/dev/null; }; then
   say "First run: installing everything (a few minutes, needs sudo once)"
   ./setup-pi.sh
+fi
+# Added later (Connect Anything): install it without redoing the whole setup.
+if ! .venv/bin/python -c 'import evdev' 2>/dev/null; then
+  say "Installing evdev (reads other input devices)"
+  .venv/bin/pip install -q evdev || echo "    (couldn't install evdev: other devices stay off)"
 fi
 
 if [[ $DRY -eq 0 && $BOARD -eq 0 && $EUID -ne 0 ]]; then

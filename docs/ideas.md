@@ -50,6 +50,11 @@ What would help from you (no repo access needed; Apple's Bluetooth headers are p
 
 ## 3. Use any Bluetooth device as the controller
 
+**Built (2026-12-12), with item 4's wizard:** PS5/PS4/Xbox on a Mac with no setup
+([gamepad-plan.md](gamepad-plan.md)); every other device through a dashboard wizard
+([connect-anything.md](connect-anything.md)). The wizard learns from raw values, so the SDL
+database isn't needed.
+
 Idea: pair any controller with the bridge (DualSense, Xbox, 8BitDo, a keyboard, a Wii Remote,
 some odd Bluetooth gadget) and the bridge turns it into a Switch controller. The phone becomes
 just one more input source.

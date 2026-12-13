@@ -35,6 +35,7 @@ import time
 
 from aiohttp import WSMsgType, web
 
+import devices
 import gamepads
 
 log = logging.getLogger("bridge")
@@ -330,7 +331,8 @@ class Relay:
                     self.state = merge(s for s, _ in self.sources.values())
                 state = self.state
             for name in stale:
-                who = "Phone" if name == "phone" else "Game controller " + name[3:]
+                who = ("Phone" if name == "phone" else "Device " + name[4:] if name.startswith("dev:")
+                       else "Game controller " + name[3:])
                 log.warning("%s went quiet; released its inputs", who)
             if getattr(self.backend, "always_send", False) or self.backend.status() in ("connected", "dry-run"):
                 try:
@@ -479,11 +481,13 @@ async def dash_handler(request):
                 app["pads"].set_layout(data["value"])
                 save_settings({"padLayout": data["value"]})
                 await ws.send_json(status_info(app))
+            elif cmd and cmd.startswith("dev") and app["devices"]:
+                await device_cmd(app, ws, cmd, data)
 
     task = asyncio.create_task(reader())
     try:
         await ws.send_json({"hello": app["info"]})
-        seq, last_input, last_status, last_pads, told = 0, None, 0.0, None, False
+        seq, last_input, last_status, last_pads, last_devs, told = 0, None, 0.0, None, None, False
         while not ws.closed:
             lines, seq = app["logs"].since(seq)
             if lines:
@@ -496,6 +500,10 @@ async def dash_handler(request):
             if pads != last_pads:
                 last_pads = pads
                 await ws.send_json({"pads": pads})
+            devs = devices_info(app, ws)
+            if devs != last_devs:
+                last_devs = devs
+                await ws.send_json({"devices": devs})
             now = time.monotonic()
             if now - last_status >= 1:
                 last_status = now
@@ -508,7 +516,34 @@ async def dash_handler(request):
         pass
     finally:
         task.cancel()
+        if app["devices"]:
+            app["devices"].unwatch(id(ws))
     return ws
+
+
+def devices_info(app, ws):
+    if app["devices"] is None:
+        return {"supported": False, "why": app["devicesWhy"]}
+    return app["devices"].info(watching=app["devices"].watchers.get(id(ws)))
+
+
+async def device_cmd(app, ws, cmd, data):
+    """Connect Anything: the Devices card's buttons."""
+    devs = app["devices"]
+    dev_id = str(data.get("id", ""))
+    loop = asyncio.get_running_loop()
+    if cmd == "devWatch":           # show this device's raw input (None to stop)
+        await loop.run_in_executor(None, devs.watch, id(ws), dev_id)
+    elif cmd == "devSetup":
+        err = await loop.run_in_executor(None, devs.begin_setup, dev_id)
+        if err:
+            await ws.send_json({"toast": err})
+    elif cmd == "devStep" and data.get("action") in ("skip", "back", "finish", "cancel"):
+        devs.setup_cmd(data["action"])
+    elif cmd == "devForget":
+        devs.forget(dev_id)
+    elif cmd == "devEnable":
+        devs.set_enabled(dev_id, bool(data.get("on")))
 
 
 def schedule_restart(app, ctype=None, pair=False, reason="Restarting"):
@@ -538,6 +573,8 @@ def schedule_restart(app, ctype=None, pair=False, reason="Restarting"):
             app["relay"].stop()
             if app["pads"]:
                 app["pads"].close()
+            if app["devices"]:
+                app["devices"].close()
             app["backend"].close()
         finally:
             atexit._run_exitfuncs()  # lets NUXBT stop its helper processes
@@ -683,6 +720,15 @@ def main():
         app["pads"].start()
     else:
         log.info("Game controllers off: %s", app["padsWhy"])
+    # Connect Anything: every other input device, mapped in the dashboard.
+    app["devicesWhy"] = devices.supported()
+    app["devices"] = None
+    if app["devicesWhy"] is None:
+        app["devices"] = devices.Devices(
+            app["relay"], taken=lambda: {p["name"] for p in (app["pads"].info() if app["pads"] else [])})
+        app["devices"].start()
+    else:
+        log.info("Other devices off: %s", app["devicesWhy"])
     app["conn"] = {"ws": None}
     app["phone"] = None
     app["logs"] = logs
@@ -699,6 +745,8 @@ def main():
     async def cleanup(app):
         if app["pads"]:
             app["pads"].close()
+        if app["devices"]:
+            app["devices"].close()
         app["relay"].stop()
         backend.close()
     app.on_cleanup.append(cleanup)

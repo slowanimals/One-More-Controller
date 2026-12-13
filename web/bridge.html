@@ -219,6 +219,51 @@
   .pad-list small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; }
   .pad-list .tag { font-size: 12px; font-weight: 750; color: var(--muted); }
   .pad-list li.active .tag { color: var(--accent-ink); }
+  /* ---------- other devices (Connect Anything) ---------- */
+  .devs[hidden], .dev-list li[hidden], .dev-more[hidden], .wiz[hidden], .devs .note[hidden] { display: none; }
+  .devs .note { margin: 0 0 12px; padding: 10px 14px; border-radius: 14px; background: #fff7e8;
+    box-shadow: inset 0 0 0 2px #f5dcae; color: #8a5a0b; font-size: 13px; font-weight: 650; }
+  .dev-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .dev-list > li { border-radius: 16px; background: var(--surface-2); box-shadow: inset 0 0 0 2px var(--line);
+    transition: box-shadow 90ms linear; }
+  .dev-list > li.active { box-shadow: inset 0 0 0 2.5px var(--accent); }
+  .dev-list > li.open { background: #fff; box-shadow: inset 0 0 0 2.5px var(--accent), 0 0 0 4px var(--accent-soft); }
+  .dev-row { display: grid; grid-template-columns: 34px 1fr auto; gap: 12px; align-items: center; width: 100%;
+    padding: 10px 14px 10px 10px; border: 0; background: transparent; cursor: pointer; text-align: left;
+    font-size: 14.5px; font-weight: 700; border-radius: 16px; }
+  .dev-row .ico { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--btn-face); box-shadow: inset 0 0 0 2px var(--line); color: var(--accent-ink); }
+  .dev-row .ico svg { width: 20px; height: 20px; }
+  .dev-row .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dev-row small { display: block; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+  .dev-row .tag { font-size: 12px; font-weight: 750; color: var(--muted); white-space: nowrap; }
+  .dev-row .tag.ok { color: #2f7d14; }
+  .dev-list > li.active .tag { color: var(--accent-ink); }
+  .dev-more { padding: 0 14px 14px; }
+  .raw { display: grid; gap: 5px; margin: 2px 0 12px; font: 600 12px var(--mono); color: var(--muted); }
+  .raw:empty::before { content: "Press something on it: its raw input shows up here."; font: 600 13px var(--font); }
+  .raw div { display: grid; grid-template-columns: minmax(0, 1fr) 90px 44px; gap: 10px; align-items: center; }
+  .raw span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .raw i { display: block; height: 8px; border-radius: 4px; background: var(--surface-3); position: relative; overflow: hidden; }
+  .raw i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); background: var(--faint); border-radius: 4px; }
+  .raw .hot { color: var(--ink); }
+  .raw .hot i::after { background: var(--accent); }
+  .raw b { text-align: right; color: var(--ink); font-weight: 700; }
+  .dev-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+  .wiz { margin: 4px 0 12px; padding: 14px 16px; border-radius: 18px; background: var(--surface-2);
+    box-shadow: inset 0 0 0 2px var(--line); }
+  .wiz .bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; margin-bottom: 12px; }
+  .wiz .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 3px; transition: width var(--t) var(--ease); }
+  .wiz .stepno { font-size: 12px; font-weight: 750; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .wiz h3 { margin: 2px 0 4px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+  .wiz .wh { font-size: 13.5px; font-weight: 650; color: var(--accent-ink); min-height: 1.5em; }
+  .wiz .wh.still { color: var(--warn); }
+  .wiz .got { font-size: 12.5px; font-weight: 600; color: var(--muted); min-height: 1.5em; margin-top: 2px; }
+  .wiz .got b { color: #2f7d14; }
+  .wiz .dev-btns { margin-top: 12px; }
+  .k.want, .knob-ring.want { stroke: var(--warn) !important; stroke-width: 3.5; animation: want 1s ease-in-out infinite; }
+  .knob-ring.want { opacity: 1; }
+  @keyframes want { 50% { stroke-opacity: 0.35; } }
   .pair-how { margin: 0 0 14px; padding-left: 18px; color: var(--muted); font-size: 13.5px; font-weight: 600; line-height: 1.5; }
   .pair-how b { color: var(--ink); }
   .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
@@ -417,6 +462,16 @@
           <button type="button" role="radio" data-layout="letter" aria-checked="false">Match letters</button>
         </div>
         <p class="hint" id="padHint"></p>
+      </section>
+      <section class="card devs" aria-labelledby="devsH" id="devsCard" hidden>
+        <header>
+          <h2 id="devsH">Connect anything</h2>
+          <span class="chip" id="devsChip"><span class="dot" id="devsDot"></span><span id="devsText">Nothing set up</span></span>
+        </header>
+        <p class="note" id="devsNote" hidden></p>
+        <ul class="dev-list" id="devList" aria-live="polite"></ul>
+        <p class="hint" id="devsHint">Any other gamepad, remote or Bluetooth gadget can play too. Pair it with this computer
+          (or plug it in), pick it here, and show the bridge which button is which.</p>
       </section>
         <section class="card" aria-labelledby="ctlH">
           <header><h2 id="ctlH">Controller</h2><span class="sub" id="ctlNote"></span></header>
@@ -767,6 +822,139 @@
       ws.send(JSON.stringify({ cmd: "padLayout", value: b.dataset.layout }));
   }));
 
+  // ---------- other devices (Connect Anything) ----------
+  const DEV_ICONS = {
+    Gamepad: '<svg viewBox="0 0 30 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3h14a7 7 0 0 1 6.6 9.3l-1 3A3.2 3.2 0 0 1 22 15l-2-3h-10l-2 3a3.2 3.2 0 0 1-5.6.3l-1-3A7 7 0 0 1 8 3z"/></svg>',
+    Remote: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="2" width="10" height="20" rx="4"/><circle cx="12" cy="8" r="2"/><path d="M10 14h4M10 17h4"/></svg>',
+    Keyboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h0M10 10h0M14 10h0M18 10h0M7 14h10"/></svg>',
+    Other: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l10 10-5 5V2l5 5L7 17"/></svg>',
+  };
+  DEV_ICONS.Joystick = DEV_ICONS["Multi-axis"] = DEV_ICONS.Gamepad;
+  DEV_ICONS.Keypad = DEV_ICONS.Mouse = DEV_ICONS.Keyboard;
+  const WANT = { lx: "LS", ly: "LS", rx: "RS", ry: "RS" };
+  let devOpen = null, devs = null, devKey = "";
+  function devSend(cmd, extra) {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify(Object.assign({ cmd }, extra)));
+  }
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function button(text, cls, fn) {
+    const b = el("button", "btn small" + (cls ? " " + cls : ""), text);
+    b.type = "button"; b.addEventListener("click", e => { e.stopPropagation(); fn(); });
+    return b;
+  }
+  function devTag(d) {
+    if (d.error) return ["Can't read it", ""];
+    if (d.taken) return ["Plays already", "ok"];
+    if (d.mapped && !d.on) return ["Off", ""];
+    if (d.mapped) return [d.active ? "In use" : "Ready", "ok"];
+    return ["Not set up", ""];
+  }
+  function setDevices(p) {
+    devs = p;
+    const card = $("devsCard");
+    if (!p || !p.supported) { card.hidden = true; return; }
+    card.hidden = false;
+    $("devsNote").hidden = !p.note; $("devsNote").textContent = p.note || "";
+    const list = p.list || [];
+    const setup = p.setup || null;
+    if (setup) devOpen = setup.id;
+    if (devOpen && !list.some(d => d.id === devOpen)) { devOpen = null; devSend("devWatch", { id: "" }); }
+    const n = list.filter(d => d.mapped && d.on).length;
+    $("devsChip").classList.toggle("ok", n > 0); $("devsDot").className = n ? "dot ok" : "dot";
+    $("devsText").textContent = n ? `${n} set up` : list.length ? `${list.length} found` : "None found";
+    $("devsHint").textContent = list.length
+      ? "Pick a device to see its raw input and to show the bridge which button is which. Each device is remembered."
+      : "No other devices yet. Pair any gamepad, remote or Bluetooth gadget with this computer (or plug it in by USB) and it shows up here.";
+
+    // Rebuild the rows only when something other than live values changed.
+    const key = JSON.stringify([list, devOpen, setup && { ...setup, hint: 0, phase: 0 }]);
+    if (key !== devKey) {
+      devKey = key;
+      $("devList").replaceChildren(...list.map(d => devRow(d, setup && setup.id === d.id ? setup : null)));
+    }
+    // Live parts, every message.
+    const raw = $("devRaw");
+    if (raw) {
+      const rows = (p.raw && p.raw.id === devOpen) ? p.raw.rows : [];
+      raw.replaceChildren(...rows.map(r => {
+        const div = el("div", r.hot ? "hot" : "");
+        const i = el("i"); i.style.setProperty("--p", Math.round(Math.max(0, Math.min(1, r.pos)) * 100) + "%");
+        div.append(el("span", "", r.label), i, el("b", "", String(r.v)));
+        return div;
+      }));
+    }
+    if (setup && $("wizHint")) {
+      $("wizHint").textContent = setup.done ? "" : setup.hint;
+      $("wizHint").className = "wh" + (setup.phase === "still" || setup.phase === "wait" ? " still" : "");
+    }
+    // Point at the Switch control being learned, in the Live input picture.
+    document.querySelectorAll(".want").forEach(e => e.classList.remove("want"));
+    if (setup && !setup.done && keys[WANT[setup.target] || setup.target]) keys[WANT[setup.target] || setup.target].classList.add("want");
+  }
+  function devRow(d, setup) {
+    const li = el("li", (d.active ? "active " : "") + (d.id === devOpen ? "open" : ""));
+    const row = el("button", "dev-row"); row.type = "button";
+    const ico = el("span", "ico"); ico.innerHTML = DEV_ICONS[d.kind] || DEV_ICONS.Other;
+    const nm = el("span", "nm", d.name);
+    nm.append(el("small", "", [d.kind, d.bus, d.mapped ? `${d.count} control${d.count === 1 ? "" : "s"} mapped` : ""].filter(Boolean).join(" · ")));
+    const [tag, tcls] = devTag(d);
+    row.append(ico, nm, el("span", "tag " + tcls, tag));
+    row.addEventListener("click", () => {
+      if (devs && devs.setup) return;  // finish or cancel the setup first
+      devOpen = devOpen === d.id ? null : d.id;
+      devSend("devWatch", { id: devOpen || "" });
+      setDevices(devs);
+    });
+    li.append(row);
+    if (d.id !== devOpen) return li;
+
+    const more = el("div", "dev-more");
+    if (setup) more.append(wizard(setup));
+    const raw = el("div", "raw"); raw.id = "devRaw"; more.append(raw);
+    if (d.error) more.append(el("p", "hint", "Couldn't read it: " + d.error +
+      (/Keyboard|Mouse/.test(d.kind) ? ". On a Mac, keyboards need Input Monitoring (System Settings → Privacy & Security)." : "")));
+    if (d.taken) more.append(el("p", "hint", "macOS already knows this controller, so it plays under Game controllers with no setup."));
+    if (!setup) {
+      const btns = el("div", "dev-btns");
+      btns.append(button(d.mapped ? "Set up again" : "Set up", "primary", () => devSend("devSetup", { id: d.id })));
+      if (d.mapped) {
+        btns.append(button(d.on ? "Turn off" : "Turn on", "", () => devSend("devEnable", { id: d.id, on: !d.on })));
+        btns.append(button("Forget", "", () => devSend("devForget", { id: d.id })));
+      }
+      more.append(btns);
+    }
+    li.append(more);
+    return li;
+  }
+  function wizard(s) {
+    const w = el("div", "wiz");
+    const bar = el("div", "bar"); const fill = el("i"); bar.append(fill);
+    fill.style.width = Math.round(s.step / s.total * 100) + "%";
+    w.append(bar);
+    if (s.done) {
+      w.append(el("h3", "", "All done"), el("p", "got", `${s.count} controls learned. Saving…`));
+      return w;
+    }
+    w.append(el("p", "stepno", `Step ${s.step + 1} of ${s.total}`), el("h3", "", s.text));
+    const hint = el("p", "wh", s.hint); hint.id = "wizHint"; w.append(hint);
+    const got = el("p", "got");
+    if (s.last) { got.append("Learned: "); got.append(el("b", "", `${NICE[s.last.target] || s.last.target} → ${s.last.label}`)); }
+    else got.textContent = s.kind === "stick" ? "No stick? Skip it." : "Doesn't have one? Skip it.";
+    w.append(got);
+    const btns = el("div", "dev-btns");
+    btns.append(button("Skip", "", () => devSend("devStep", { action: "skip" })));
+    if (s.canBack) btns.append(button("Back", "", () => devSend("devStep", { action: "back" })));
+    btns.append(button(s.count ? `Save (${s.count})` : "Save", "primary", () => devSend("devStep", { action: "finish" })));
+    btns.append(button("Cancel", "", () => devSend("devStep", { action: "cancel" })));
+    w.append(btns);
+    return w;
+  }
+
   // ---------- log ----------
   const linesEl = $("lines");
   let logN = 0;
@@ -798,6 +986,7 @@
       document.body.classList.remove("is-offline"); $("offline").classList.remove("show");
       $("linkDot").className = "dot ok";
       linesEl.textContent = ""; logN = 0;
+      if (devOpen) devSend("devWatch", { id: devOpen });
     };
     ws.onmessage = ev => {
       const m = JSON.parse(ev.data);
@@ -836,6 +1025,8 @@
         setPhone(m.phone);
       }
       if (m.pads) setPads(m.pads);
+      if (m.devices) setDevices(m.devices);
+      if (m.toast) toast(m.toast);
     };
     ws.onclose = () => {
       $("linkDot").className = "dot bad";

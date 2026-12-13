@@ -10,7 +10,7 @@ DIR="$PWD"
 
 echo "==> Installing system packages (needs sudo)"
 sudo apt-get update
-sudo apt-get install -y python3 python3-venv python3-dev pkg-config \
+sudo apt-get install -y python3 python3-venv python3-dev pkg-config gcc \
   libdbus-1-dev libglib2.0-dev libcairo2-dev libgirepository1.0-dev bluez
 
 echo "==> Finding Python 3.11 or newer (NUXBT needs it)"

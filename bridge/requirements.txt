@@ -2,3 +2,5 @@ aiohttp>=3.9
 qrcode>=7.4
 pyobjc-framework-IOBluetooth>=10; sys_platform == "darwin"
 pyobjc-framework-GameController>=10; sys_platform == "darwin"
+hidapi>=0.14; sys_platform == "darwin"
+evdev>=1.6; sys_platform == "linux"
