@@ -382,18 +382,24 @@ def scan_note():
         if nodes and not any(os.access(p, os.R_OK) for p in nodes):
             return ("This computer's input devices can't be read without permission: run the "
                     "bridge with sudo, or add yourself to the input group.")
-        if os.path.exists("/etc/systemd/system/bluetooth.service.d/nuxbt.conf") or _input_plugin_off():
+        if _input_plugin_off():
             return ("Bluetooth input is turned off here so this computer can act as the controller: "
                     "plug devices in by USB.")
     return None
 
 
 def _input_plugin_off():
-    try:
-        with open("/lib/systemd/system/bluetooth.service") as f:
-            return "noplugin=input" in f.read()
-    except OSError:
-        return False
+    """BlueZ started without its input plugin (NUXBT's override, kept in /run)."""
+    for path in ("/run/systemd/system/bluetooth.service.d/nuxbt.conf",
+                 "/etc/systemd/system/bluetooth.service.d/nuxbt.conf",
+                 "/lib/systemd/system/bluetooth.service"):
+        try:
+            with open(path) as f:
+                if "noplugin=" in f.read():
+                    return True
+        except OSError:
+            pass
+    return False
 
 
 # ------------------------------------------------------------------ wizard

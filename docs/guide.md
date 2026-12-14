@@ -191,8 +191,9 @@ any of these options through to the bridge.
   particular). Original Switch / Lite / OLED are the target.
 - **Anyone on your Wi-Fi** can open the controller and the dashboard, the same
   as before: keep the bridge on a home network you trust.
-- The bridge's Pi can't use Bluetooth keyboards or mice while it's set up this
-  way. Undo with `sudo .venv/bin/nuxbt toggle`.
+- The bridge's Pi can't use Bluetooth keyboards or mice while the bridge has
+  Bluetooth in controller mode. Stop the bridge and reboot to get them back (the
+  bridge switches Bluetooth back to controller mode each time it starts).
 
 ## Files
 

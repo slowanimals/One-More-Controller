@@ -209,12 +209,32 @@ def nuxbt_available():
     return any(importlib.util.find_spec(m) for m in ("nuxbt", "nxbt"))
 
 
+def ensure_clean_bluez():
+    """NUXBT needs BlueZ restarted without its plugins (no input plugin, compat
+    mode) so this machine can pose as a controller. NUXBT 3.x keeps that
+    override in /run, which is wiped at every reboot, so apply it on each start
+    (we run as root here). Older NUXBT/NXBT versions handle it themselves."""
+    try:
+        from nuxbt.bluez import is_nuxbt_plugin_enabled, toggle_clean_bluez
+    except ImportError:
+        return
+    try:
+        if not is_nuxbt_plugin_enabled():
+            log.info("Restarting Bluetooth in controller mode (BlueZ plugins off)")
+            toggle_clean_bluez(True)
+            time.sleep(1.5)  # let bluetoothd come back before NUXBT uses it
+    except Exception as e:
+        log.warning("Couldn't switch BlueZ to controller mode (%s); pairing may fail. "
+                    "Try: sudo .venv/bin/nuxbt toggle", e)
+
+
 class NuxbtBackend:
     """Real Switch connection through NUXBT / NXBT (Linux + BlueZ)."""
 
     kind = "nuxbt"
 
     def __init__(self, ctype, reconnect):
+        ensure_clean_bluez()
         try:
             import nuxbt as lib
             self.nx = lib.Nuxbt()

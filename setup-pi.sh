@@ -55,11 +55,12 @@ fi
 .venv/bin/pip install nuxbt ${PIN[@]+"${PIN[@]}"} -r bridge/requirements.txt
 
 echo "==> Turning off BlueZ's input plugin so the Pi can act as a controller"
-# This stops the Pi from using Bluetooth keyboards/mice itself. Undo later
-# with: sudo .venv/bin/nuxbt toggle
-if ! sudo .venv/bin/nuxbt check 2>/dev/null | grep -qi "disabled"; then
-  sudo .venv/bin/nuxbt toggle || echo "   (could not toggle automatically; run: sudo .venv/bin/nuxbt toggle)"
-fi
+# This stops the Pi from using Bluetooth keyboards/mice itself while Bluetooth
+# runs this way. NUXBT keeps the override in /run, so a reboot undoes it; the
+# bridge re-applies it every time it starts. ("nuxbt check" prints "Disabled"
+# when the override is NOT applied.)
+sudo .venv/bin/python -c 'from nuxbt.bluez import is_nuxbt_plugin_enabled as on, toggle_clean_bluez as t; on() or t(True)' ||
+  echo "   (could not switch it now; the bridge tries again when it starts)"
 
 # Desktop shortcut (Raspberry Pi OS desktop and other Linux desktops): start
 # Phone Pad with a double-click. Opens a terminal for the sudo password.
